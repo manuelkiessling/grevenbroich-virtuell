@@ -14,7 +14,7 @@ mkdirSync(cache, { recursive: true })
 const hash = createHash('sha256')
 for (const dir of ['src/model', 'src/world', 'tools']) {
   for (const name of readdirSync(dir)
-    .filter((n) => n.endsWith('.ts') && !['bench.ts', 'audit.ts'].includes(n))
+    .filter((n) => n.endsWith('.ts') && !['bench.ts', 'audit.ts', 'profile.ts'].includes(n))
     .sort()) {
     hash.update(readFileSync(dir + '/' + name))
   }

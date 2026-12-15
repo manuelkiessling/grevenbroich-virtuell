@@ -14,7 +14,8 @@
     "check": "tsc --noEmit && npm test",
     "build": "npm run check && npm run bake && vite build && node tools/audit.ts",
     "preview": "vite preview",
-    "bench": "node tools/bench.ts"
+    "bench": "node tools/bench.ts",
+    "profile": "node tools/profile.ts"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "5.3.1",

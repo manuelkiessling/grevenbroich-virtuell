@@ -122,6 +122,10 @@ footer > * {
   pointer-events: auto;
 }
 #logo {
+  background: #fffdf6f2;
+  padding: 8px 15px 8px 10px;
+  border-radius: 17px;
+  box-shadow: var(--shadow);
   display: flex;
   align-items: center;
   gap: 11px;
@@ -382,5 +386,20 @@ dd {
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
+  }
+}
+
+@media (max-width: 380px) {
+  :root {
+    --pad: 10px;
+  }
+  #logo {
+    padding: 8px 10px;
+  }
+  #logo img {
+    display: none;
+  }
+  h1 {
+    font-size: 17px;
   }
 }

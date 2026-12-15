@@ -1,6 +1,7 @@
 import './style.css'
 import { stage } from './render/stage.ts'
-import { controls, views } from './controls.ts'
+import { controls } from './controls.ts'
+import { views } from './render/camera.ts'
 import { study } from './world/plate.ts'
 
 const model = stage(document.querySelector('canvas')!)
@@ -16,15 +17,16 @@ function selected(name: string) {
   choice.textContent = name
 }
 select.addEventListener('change', () => {
-  selected(select.value)
   control.go(select.value)
   select.blur()
 })
 document.querySelectorAll<HTMLButtonElement>('[data-action]').forEach((button) => {
   button.addEventListener('click', () => control.action(button.dataset.action!))
 })
-model.canvas.addEventListener('resetview', () => selected(study.title))
-if (study.origin.kind === 'study') document.querySelector('#origin')!.textContent = study.origin.note
+model.canvas.addEventListener('view', (e) => selected((e as CustomEvent<string>).detail))
+if (study.origin.kind === 'study')
+  document.querySelector('#origin')!.textContent =
+    '1.000 Varianten der Studie „An der Erft“ bilden eine Testwelt. ' + study.origin.note
 document.querySelector('#info')!.addEventListener('click', () => dialog.showModal())
 dialog.addEventListener('click', (e) => {
   if (e.target !== dialog) return

@@ -70,11 +70,29 @@ try {
       const image = PNG.sync.read(await page.screenshot())
       let red = 0
       for (let i = 0; i < image.data.length; i += 4) if (image.data[i] - image.data[i + 1] > 75) red++
-      assert.ok(red > 6000, 'Dach fehlt')
-      const result = await spin(page)
-      console.log(browser.version(), JSON.stringify(result))
-      assert.ok(result.draws >= 80)
-      assert.equal(result.idle, 0)
+      assert.ok(red > 2200, 'Dächer fehlen')
+      for (const [view, label] of [
+        ['Papierstadt', 'Start'],
+        ['Alle 1.000 Platten', 'Übersicht'],
+        ['An der Erft', 'Einzelplatte'],
+      ]) {
+        if (label !== 'Start') {
+          await page.getByLabel('Blickwinkel auswählen').selectOption({ label: view })
+          await page.waitForSelector(
+            label === 'Übersicht'
+              ? 'canvas[data-detail="0"][data-tiles="1000"][data-ready="still"]'
+              : 'canvas[data-detail="2"][data-tiles="1"][data-ready="still"]',
+          )
+        }
+        if (!cpu && !process.env.BENCH_GL) {
+          console.log('SwiftShader', label, await model.getAttribute('data-tiles'), 'Platten')
+          continue
+        }
+        const result = await spin(page)
+        console.log(browser.version(), label, JSON.stringify(result))
+        assert.ok(result.draws >= 80)
+        assert.equal(result.idle, 0)
+      }
       await page.mouse.move(512, 360)
       await page.mouse.down()
       await page.mouse.move(720, 280, { steps: 4 })
@@ -85,12 +103,16 @@ try {
       await page.getByLabel('Blickwinkel auswählen').selectOption({ label: 'Das Papierboot' })
       await page.waitForSelector('canvas[data-detail="2"][data-ready="still"]')
       await page.keyboard.press('0')
-      await page.waitForSelector('canvas[data-ready="still"]')
-      assert.equal(await page.locator('#choice').textContent(), 'An der Erft')
-      await page.setViewportSize({ width: 390, height: 844 })
       await page.waitForSelector('canvas[data-detail="1"][data-ready="still"]')
-      await page.locator('[data-action="out"]').click({ clickCount: 2 })
+      assert.equal(await page.locator('#choice').textContent(), 'Papierstadt')
+      await page.setViewportSize({ width: 390, height: 844 })
       await page.waitForSelector('canvas[data-detail="0"][data-ready="still"]')
+      await page.keyboard.press('w')
+      await page.waitForSelector('canvas[data-tiles="1000"][data-ready="still"]')
+      if (process.env.IMAGES)
+        await page.screenshot({ path: process.env.IMAGES + (cpu ? '/cpu.png' : '/gl.png') })
+      await page.mouse.dblclick(190, 415)
+      await page.waitForFunction(() => Number(document.querySelector('canvas')?.dataset.tiles) < 80)
       await page.locator('#info').click()
       assert.equal(await page.locator('dialog').isVisible(), true)
       await page.keyboard.press('Escape')

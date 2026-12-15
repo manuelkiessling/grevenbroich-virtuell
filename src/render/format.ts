@@ -1,4 +1,5 @@
-/** A single interleaved draw per plate. Vertex = xyz, lightmap uv, paper rgb, grain uv. */
+import type { Tile } from '../world/grid.ts'
+/** Interleaved mesh with the last six vertices reserved for the floor. Vertex = xyz, lightmap uv, paper rgb, grain uv. */
 export const STRIDE = 10
 export interface Batch {
   vertices: Float32Array
@@ -6,6 +7,8 @@ export interface Batch {
   detail: number
 }
 export interface Frame {
+  moving?: boolean
+  tiles: Tile[]
   right: [number, number, number]
   up: [number, number, number]
   eye: [number, number, number]

@@ -1,5 +1,6 @@
+import { visible } from '../world/grid.ts'
 import { study } from '../world/plate.ts'
-import { detailFor, frame, home } from './camera.ts'
+import { detailFor, frame, views } from './camera.ts'
 import { STRIDE, type Batch, type Renderer } from './format.ts'
 import { webgl } from './gl.ts'
 import { software } from './cpu.ts'
@@ -7,7 +8,7 @@ import { load } from './loader.ts'
 
 export function stage(element: HTMLCanvasElement) {
   const params = new URLSearchParams(location.search)
-  const camera = home()
+  const camera = views['Papierstadt']()
   const status = document.querySelector<HTMLElement>('#status')!
   const batches = new Map<number, Promise<Batch>>()
   let renderer: Renderer
@@ -48,6 +49,8 @@ export function stage(element: HTMLCanvasElement) {
     const width = Math.max(1, Math.round(w * ratio)),
       height = Math.max(1, Math.round(h * ratio))
     const view = frame(camera, width, height)
+    view.moving = moving
+    view.tiles = visible(view, width, height, !!camera.single)
     // Keep detail stable during a drag even if the buffer resolution changes.
     const level = detailFor(frame(camera, w, h).pixels * Math.min(1.65, devicePixelRatio), desired)
     if (desired !== level) {
@@ -87,10 +90,12 @@ export function stage(element: HTMLCanvasElement) {
     if (display)
       display.textContent = [
         renderer.name,
+        view.tiles.length === 1 ? '1 Platte' : view.tiles.length.toLocaleString('de-DE') + ' Platten',
         'Stufe ' + (active.detail + 1) + '/3',
-        (active.vertices.length / (3 * STRIDE)).toLocaleString('de-DE') + ' Dreiecke',
+        ((active.vertices.length * view.tiles.length) / (3 * STRIDE)).toLocaleString('de-DE') + ' Dreiecke',
         width + ' × ' + height + ' px',
       ].join(' · ')
+    canvas.dataset.tiles = String(view.tiles.length)
     canvas.dataset.renderer = renderer.name
     canvas.dataset.detail = String(active.detail)
     canvas.dataset.ready = moving ? 'moving' : 'still'

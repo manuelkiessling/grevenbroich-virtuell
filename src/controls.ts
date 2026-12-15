@@ -1,12 +1,6 @@
+import { world } from './world/grid.ts'
 import { clamp } from './math.ts'
-import { home, move, type Camera } from './render/camera.ts'
-
-export const views: Record<string, () => Camera> = {
-  'An der Erft': home,
-  'Das Papierhaus': () => ({ yaw: 0.165, elevation: 0.369, zoom: 2.01, origin: [-1.52, 1.31, -0.87] }),
-  'Auf der Brücke': () => ({ yaw: 0.314, elevation: 0.403, zoom: 2.98, origin: [2.38, 0.21, 0.507] }),
-  'Das Papierboot': () => ({ yaw: 0.55, elevation: 0.356, zoom: 5.22, origin: [1.725, 0.055, 2.267] }),
-}
+import { views, move, type Camera } from './render/camera.ts'
 
 export function controls(el: HTMLCanvasElement, camera: Camera, draw: () => void) {
   const pointers = new Map<number, [number, number]>()
@@ -23,14 +17,15 @@ export function controls(el: HTMLCanvasElement, camera: Camera, draw: () => void
   }
   function zoom(factor: number, x = 0, y = 0) {
     const from = camera.zoom
-    camera.zoom = clamp(from * factor, 0.48, 6)
+    camera.zoom = clamp(from * factor, camera.single ? 0.48 : 0.019, 6)
     const delta = 1 - camera.zoom / from
     pan(delta * x, delta * y)
   }
-  function go(view: string) {
-    const dest = views[view]()
+  function go(view: string, dest = views[view]()) {
     cancelAnimationFrame(tween)
     const initial = { ...camera }
+    camera.single = dest.single
+    el.dispatchEvent(new CustomEvent('view', { detail: view }))
     const start = performance.now()
     const delta = dest.yaw - camera.yaw
     const turn = Math.atan2(Math.sin(delta), Math.cos(delta))
@@ -40,7 +35,7 @@ export function controls(el: HTMLCanvasElement, camera: Camera, draw: () => void
         t = f * f * (3 - 2 * f)
       camera.yaw = initial.yaw + turn * t
       camera.elevation = initial.elevation + (dest.elevation - initial.elevation) * t
-      camera.zoom = initial.zoom + (dest.zoom - initial.zoom) * t
+      camera.zoom = initial.zoom * Math.pow(dest.zoom / initial.zoom, t)
       camera.origin = dest.origin.map(
         (v, i) => initial.origin[i] + (v - initial.origin[i]) * t,
       ) as Camera['origin']
@@ -89,18 +84,28 @@ export function controls(el: HTMLCanvasElement, camera: Camera, draw: () => void
     },
     { passive: false },
   )
-  el.addEventListener('dblclick', (e) =>
-    zoom(1.55, e.offsetX - size().width / 2, e.offsetY - size().height / 2),
-  )
+  el.addEventListener('dblclick', (e) => {
+    const rect = size(),
+      x = e.offsetX - rect.width / 2,
+      y = e.offsetY - rect.height / 2
+    if (!camera.single && camera.zoom < 0.7) {
+      const target = { ...camera }
+      move(target, -x, -y, rect.width, rect.height)
+      const [cx, , cz] = target.origin
+      const distance = (p: (typeof world)[number]) => (cx - p.x) ** 2 + (cz - p.z) ** 2
+      const chosen = world.reduce((a, b) => (distance(a) < distance(b) ? a : b))
+      go('Papierstadt', { ...camera, zoom: 1, origin: [chosen.x, 0.54, chosen.z] })
+    } else zoom(1.55, x, y)
+  })
   const actions: Record<string, () => void> = {
     left: () => rotate(-Math.PI / 8, 0),
     right: () => rotate(Math.PI / 8, 0),
     in: () => zoom(1.32),
     out: () => zoom(1 / 1.32),
     home: () => {
-      go('An der Erft')
-      el.dispatchEvent(new Event('resetview'))
+      go('Papierstadt')
     },
+    world: () => go('Alle 1.000 Platten'),
     up: () => rotate(0, 0.15),
     down: () => rotate(0, -0.15),
   }
@@ -114,13 +119,21 @@ export function controls(el: HTMLCanvasElement, camera: Camera, draw: () => void
     '-': 'out',
     '0': 'home',
     Home: 'home',
+    w: 'world',
   }
   function action(key: string) {
     cancelAnimationFrame(tween)
     actions[key]?.()
   }
   window.addEventListener('keydown', (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return
+    if (
+      e.ctrlKey ||
+      e.metaKey ||
+      e.altKey ||
+      document.querySelector('dialog[open]') ||
+      e.target instanceof HTMLSelectElement
+    )
+      return
     if (shortcuts[e.key]) {
       e.preventDefault()
       action(shortcuts[e.key])

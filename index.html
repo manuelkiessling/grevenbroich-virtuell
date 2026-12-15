@@ -20,13 +20,21 @@
         tabindex="0"
         aria-label="Drehbares Papiermodell mit Haus, Brücke und Papierboot. Pfeiltasten zum Drehen, Plus und Minus zum Zoomen."
       ></canvas>
-      <p id="status" role="status">Die Modellplatte wird aufgebaut …</p>
+      <p id="status" role="status">Die Papierstadt wird aufgebaut …</p>
       <header>
         <div id="logo">
           <img src="./haus.svg" alt="" />
           <h1>Grevenbroich <span>virtuell</span></h1>
         </div>
         <div class="tools">
+          <button data-action="world" title="Alle 1.000 Platten (W)" aria-label="Alle 1.000 Platten">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3" y="3" width="7" height="7" rx="1" />
+              <rect x="14" y="3" width="7" height="7" rx="1" />
+              <rect x="3" y="14" width="7" height="7" rx="1" />
+              <rect x="14" y="14" width="7" height="7" rx="1" />
+            </svg>
+          </button>
           <button id="info" aria-label="Über die Studie und Bedienung" title="Über die Studie und Bedienung">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="12" cy="12" r="9" />
@@ -41,8 +49,8 @@
       <footer>
         <label id="spot">
           <span class="view">
-            <span class="eyebrow">Modellstudie 01</span>
-            <span id="choice">An der Erft</span>
+            <span class="eyebrow">Testwelt · 1.000 Platten</span>
+            <span id="choice">Papierstadt</span>
           </span>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 14 5-5 5 5" /></svg>
           <select aria-label="Blickwinkel auswählen"></select>
@@ -66,7 +74,7 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg>
           </button>
           <i></i>
-          <button data-action="home" title="Gesamtansicht (0)" aria-label="Gesamtansicht">
+          <button data-action="home" title="Zur Startansicht (0)" aria-label="Zur Startansicht">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M3 11 12 3l9 8M5.5 9v11h5v-6h3v6h5V9" />
             </svg>
@@ -79,7 +87,7 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6" /></svg>
           </button>
         </form>
-        <span class="eyebrow">Modellstudie 01</span>
+        <span class="eyebrow">Testwelt · 1.000 Platten</span>
         <h2 id="about">An der Erft</h2>
         <p id="origin"></p>
         <dl>
@@ -89,6 +97,10 @@
           <dd>Mausrad, zwei Finger oder + und −</dd>
           <dt>Verschieben</dt>
           <dd>Umschalt und Ziehen, rechte Maustaste oder zwei Finger</dd>
+          <dt>Alle Platten</dt>
+          <dd>Rastersymbol oder W</dd>
+          <dt>Platte ansehen</dt>
+          <dd>Doppelklick in der Übersicht</dd>
           <dt>Zurücksetzen</dt>
           <dd>Haussymbol oder Taste 0</dd>
         </dl>
