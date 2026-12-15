@@ -6,7 +6,8 @@ import { Site, Wall } from '../src/architecture/structure.ts'
 import { charts, encode } from '../tools/design/mesh.ts'
 import { decode } from '../src/real/architecture.ts'
 import { unit, cross, minus, dot } from '../src/math.ts'
-import { batches, stride } from '../src/architecture/format.ts'
+import { kinds } from '../src/architecture/parts.ts'
+import { stride } from '../src/architecture/format.ts'
 import { swatch } from '../tools/design/materials.ts'
 
 test('Fassaden lassen Fenster offen und prüfen die Laibungen', () => {
@@ -52,8 +53,24 @@ for (const early of [false, true])
         site.faces.reduce((sum, f) => sum + f.points.length - 2, 0),
       )
       assert.ok(triangles < (early ? 20000 : 35000))
-      assert.equal(bytes.length, batches.length * 4 + triangles * 3 * stride * 2)
-      for (const { vertices, coords } of groups) {
+      const length = bytes.readUInt32LE(0)
+      assert.equal(bytes.length, 4 + length + (length % 2) + triangles * 3 * stride * 2)
+      const parts = new Set(groups.flatMap((g) => g.ranges.map((r) => r.part).filter((p) => p !== undefined)))
+      if (!early) assert.deepEqual(new Set([...parts].map((p) => p.kind)), new Set(kinds))
+      for (const part of parts) {
+        if (part.kind !== 'wall') assert.ok(part.anchor?.every(Number.isFinite))
+        if (part.kind === 'shutter') assert.ok(Math.abs(part.facing!) === 1)
+        if (part.kind === 'window')
+          assert.ok(groups.filter((g) => g.ranges.some((r) => r.part === part)).length >= 2)
+      }
+      for (const { vertices, coords, ranges } of groups) {
+        let start = 0
+        for (const span of ranges) {
+          assert.equal(start, span.start)
+          assert.ok(span.end > start && span.end % 3 === 0)
+          start = span.end
+        }
+        assert.equal(start * 5, vertices.length)
         assert.equal(vertices.length * 2, coords.length * 5)
         assert.ok(coords.every(Number.isFinite))
         assert.ok(vertices.every((v, i) => Number.isFinite(v) && (i % 5 < 3 || (v > 0 && v < 1))))

@@ -120,13 +120,15 @@ export function grounds(site: Site, early: boolean) {
     [12, -6.3],
     [-41, 22],
   ] as Plan[])
-    lamp(site, local(q))
+    site.element('furniture', at(local(q), 0), () => lamp(site, local(q)))
   // Wooden benches on the square.
   for (const x of [-16, -11, 2]) {
     const seat = new Wall(site, local([x, -4]), local([x + 2.42, -5.7]))
-    for (const a of [0.2, 2.4]) seat.box('iron', a, 0, 0.11, 0.44, 0, 0.62)
-    for (let j = 0; j < 4; j++) seat.box('door', 0, 0.44, 2.81, 0.071, j * 0.156, j * 0.156 + 0.14)
-    for (let j = 0; j < 3; j++) seat.box('door', 0, 0.61 + j * 0.144, 2.81, 0.124, -0.086, 0)
-    for (const a of [0.2, 2.4]) seat.box('iron', a, 0, 0.083, 1.01, 0, 0.05)
+    site.element('furniture', seat.p(1.4, 0), () => {
+      for (const a of [0.2, 2.4]) seat.box('iron', a, 0, 0.11, 0.44, 0, 0.62)
+      for (let j = 0; j < 4; j++) seat.box('door', 0, 0.44, 2.81, 0.071, j * 0.156, j * 0.156 + 0.14)
+      for (let j = 0; j < 3; j++) seat.box('door', 0, 0.61 + j * 0.144, 2.81, 0.124, -0.086, 0)
+      for (const a of [0.2, 2.4]) seat.box('iron', a, 0, 0.083, 1.01, 0, 0.05)
+    })
   }
 }

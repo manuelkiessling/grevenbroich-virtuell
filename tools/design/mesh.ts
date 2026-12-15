@@ -1,3 +1,4 @@
+import type { Directory, Part } from '../../src/architecture/parts.ts'
 import { dot, minus } from '../../src/math.ts'
 import { finishes, type Site } from '../../src/architecture/structure.ts'
 import {
@@ -25,9 +26,21 @@ export function charts(site: Site) {
 export type Charts = ReturnType<typeof charts>
 export function encode({ cuts, width, height }: Charts) {
   const n = cuts.reduce((sum, c) => sum + 3 * (c.points.length - 2), 0)
-  const buffer = new ArrayBuffer(batches.length * 4 + n * stride * 2)
-  const counts = new Uint32Array(buffer, 0, batches.length)
-  const out = new Int16Array(buffer, counts.byteLength)
+  // Keep contiguous ranges for each feature within a material batch. The
+  // resting model still needs only one draw call per material.
+  const parts: Part[] = []
+  const ids = new Map<Part, number>()
+  function id(part?: Part) {
+    if (!part) return -1
+    if (!ids.has(part)) {
+      ids.set(part, parts.length)
+      parts.push(part)
+    }
+    return ids.get(part)!
+  }
+  const spans = batches.map(() => [] as number[])
+  const sorted = cuts.map((f) => ({ ...f, slot: id(f.source.part) })).sort((a, b) => a.slot - b.slot)
+  const out = new Int16Array(n * stride)
   let index = 0
   function write(value: number) {
     const fixed = Math.round(value)
@@ -36,8 +49,11 @@ export function encode({ cuts, width, height }: Charts) {
   }
   for (const [batch, material] of batches.entries()) {
     const k = material === 'solid' ? 0 : repeatScale / materials[material]
-    for (const f of cuts) {
+    const spansForMaterial = spans[batch]
+    for (const f of sorted) {
       if (f.material !== material) continue
+      if (spansForMaterial.at(-2) !== f.slot) spansForMaterial.push(f.slot, 0)
+      spansForMaterial[spansForMaterial.length - 1] += 3 * (f.points.length - 2)
       for (let j = 2; j < f.points.length; j++) {
         for (const q of [f.points[0], f.points[j - 1], f.points[j]]) {
           const local = minus(q, f.origin)
@@ -53,11 +69,14 @@ export function encode({ cuts, width, height }: Charts) {
             write(dot(q, f.source.u) * k)
             write(dot(q, f.source.v) * k)
           }
-          counts[batch]++
         }
       }
     }
   }
   if (index !== out.length) throw Error('Unknown material')
-  return Buffer.from(buffer)
+  const directory: Directory = { parts, spans }
+  const header = Buffer.from(JSON.stringify(directory))
+  const prefix = Buffer.alloc(4)
+  prefix.writeUInt32LE(header.length)
+  return Buffer.concat([prefix, header, Buffer.alloc(header.length % 2), Buffer.from(out.buffer)])
 }

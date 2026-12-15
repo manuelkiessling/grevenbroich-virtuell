@@ -45,6 +45,27 @@ gestaltete Umgebung. Die Schirme im Hof sind dem Foto der Nordfassade
 nachempfunden. Die Darstellung umfasst die Außenansicht. Sie erlaubt keine
 Rückschlüsse auf Innenräume oder ein genaues Aufmaß der historischen Anlage.
 
+### Zeitwechsel
+
+Der Palas bleibt beim Zeitwechsel stehen. Die Anbauten steigen leicht versetzt
+aus dem Boden. Aus dem Hof lassen sich die Türen und die drei Kamine auf dem
+Fachwerkanbau besonders gut beobachten. Am Südwestgiebel öffnen sich die
+rot-weißen Läden. Die Reihenfolge ist eine gestalterische Entscheidung.
+Sie gibt keinen historischen Bauablauf wieder.
+
+Der Wechsel der Detailmodelle dauert 2,35 Sekunden. Die Kamera lässt sich
+währenddessen frei bewegen. Ein Klick in die Gegenrichtung kehrt die Bewegung
+an der aktuellen Position um. Wer im Betriebssystem reduzierte Bewegung
+gewählt hat, springt unmittelbar zum Ziel.
+
+In **Foto-3D** sind nur Wände und Dächer getrennt. Fenster und Türen sind hier
+Teil des Fotos. Bei gleicher Gebäudegeometrie blenden die Aufnahmen kurz
+ineinander über. Das amtliche Mesh von 2025 enthält keine Bauteilgruppen.
+Beim Wechsel zwischen verschiedenen Bauzuständen dient die zeitlich nächste
+Foto-Rekonstruktion desselben Bauzustands als Zwischenstufe. Danach ist wieder
+die gewählte Originalgeometrie zu sehen. Bei fehlender Zwischenstufe bleibt es
+bei einer Überblendung.
+
 ### Umsetzung und Prüfung
 
 - `src/architecture/` baut das Schloss in Metern. Die Wände werden an
@@ -60,15 +81,17 @@ Rückschlüsse auf Innenräume oder ein genaues Aufmaß der historischen Anlage.
   den Farbatlas und die benötigten Kacheln. Die Koordinaten für Licht und
   Material sind getrennt. WebGL 2 und der CPU-Renderer nutzen dieselbe
   Perspektive. Auf Glas bewegt sich ein vereinfachtes Reflexionsmuster mit
-  dem Blickwinkel. Echte Umgebungsspiegelungen und dynamische Beleuchtung
-  sind in dieser Studie noch offen.
+  dem Blickwinkel. Die [Animation der Bauteile](architektur.md#zeitwechsel-in-3d)
+  korrigiert die Helligkeit gekippter Flächen. Schlagschatten bleiben
+  vorberechnet und werden zwischen den beiden Zuständen überblendet.
 - `npm run build` begrenzt den Transfer je Modell einschließlich Materialien
-  auf 5.500 KiB. Der frühe Stand hat 18.348 Dreiecke und benötigt 3.430 KiB,
-  der heutige 32.865 Dreiecke und 5.321 KiB. Die Messung zählt Dateien vor
+  auf 5.500 KiB. Der frühe Stand hat 18.348 Dreiecke und benötigt 3.439 KiB,
+  der heutige 32.865 Dreiecke und 5.347 KiB. Die Messung zählt Dateien vor
   HTTP-Kompression und ohne Wiederverwendung gemeinsamer Kacheln.
 - `npm run bench` prüft unter anderem die Rückkehr zum gleichen Bildausschnitt,
-  die Auswahl der Bauzustände und das Ausbleiben von Fotoanfragen beim
-  ersten Öffnen der Detailmodelle.
+  die Auswahl der Bauzustände, die Umkehr und den Abbruch im laufenden
+  Übergang sowie das Ausbleiben von Fotoanfragen beim ersten Öffnen der
+  Detailmodelle.
 
 ## Drei unterschiedliche Arten von Belegen
 

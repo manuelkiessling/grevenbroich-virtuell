@@ -12,7 +12,9 @@ const raw = (file: string) => readFileSync('dist/' + file)
 const size = (file: string) => statSync('dist/' + file).size
 const assets = readdirSync('dist/assets').map((s) => 'assets/' + s)
 const all = ['index.html', 'haus.svg', ...assets]
-const shell = all.filter((s) => !s.startsWith('assets/journey-'))
+const transition = all.filter((s) => s.startsWith('assets/transition-'))
+const shell = all.filter((s) => !s.startsWith('assets/journey-') && !transition.includes(s))
+let motionScripts = 0
 let lazyScripts = 0
 let scripts = 0
 for (const f of all.filter((f) => !f.endsWith('woff2'))) {
@@ -26,12 +28,22 @@ for (const f of all.filter((f) => !f.endsWith('woff2'))) {
   assert.doesNotMatch(text, /(?:src=|href=|url\(|fetch\()["']?(?:https?:)?\/\//i, 'Externer Bezug in ' + f)
   if (f.endsWith('.js')) {
     if (shell.includes(f)) scripts += gzipSync(raw(f)).length
+    else if (transition.includes(f)) motionScripts += gzipSync(raw(f)).length
     else lazyScripts += gzipSync(raw(f)).length
   }
 }
 assert.ok(scripts <= 18000, 'JavaScript-Budget überschritten')
 assert.ok(lazyScripts <= 10500, 'JavaScript-Budget der 3D-Zeitreise überschritten')
-console.log('JavaScript gzip', scripts, 'Byte beim Start,', lazyScripts, 'Byte bei Zeitreise')
+assert.ok(motionScripts > 0 && motionScripts <= 4200, 'JavaScript-Budget der Animation überschritten')
+console.log(
+  'JavaScript gzip',
+  scripts,
+  'Byte beim Start,',
+  lazyScripts,
+  'Byte bei Zeitreise,',
+  motionScripts,
+  'Byte beim ersten animierten Wechsel',
+)
 const budgets = [
   { id: study.id, d: 0, limit: 210, kib: 180 },
   { id: study.id, d: 1, limit: 345, kib: 300 },

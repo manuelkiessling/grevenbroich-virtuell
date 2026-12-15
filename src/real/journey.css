@@ -18,7 +18,7 @@
   background: #18251f;
 }
 #horizon,
-#live,
+:is(#live, #records-blend),
 #journey::before {
   position: absolute;
   inset: 0;
@@ -28,19 +28,22 @@
   filter: blur(16px) brightness(0.53);
   transform: scale(1.13);
 }
-#live {
+:is(#live, #records-blend) {
   mask-image: linear-gradient(transparent, #000 17%, #000 79%, transparent);
   filter: saturate(1.1) contrast(1.05);
   outline-offset: -5px;
 }
-#journey[data-era='mono'] #live {
+#journey[data-era='mono'] :is(#live, #records-blend) {
   filter: grayscale(1) contrast(1.04);
 }
-#journey[data-era='sepia'] #live {
+#journey[data-era='sepia'] :is(#live, #records-blend) {
   filter: grayscale(1) sepia(0.74);
 }
-#journey.loading #live {
-  visibility: hidden;
+#records-blend {
+  pointer-events: none;
+}
+#records-blend[hidden] {
+  display: none;
 }
 #journey::before {
   content: '';
@@ -217,7 +220,12 @@
   position: absolute;
   inset: 0;
   content: '';
-  background: linear-gradient(to right, var(--gold) var(--pos), #fff6 var(--pos)) center/100% 2px no-repeat;
+  background: linear-gradient(
+      to right,
+      var(--gold) var(--cursor, var(--pos)),
+      #fff6 var(--cursor, var(--pos))
+    )
+    center/100% 2px no-repeat;
 }
 #ticks i {
   height: 7px;
@@ -343,7 +351,7 @@
   .switches button[data-pose] {
     padding: 0 10px;
   }
-  #live {
+  :is(#live, #records-blend) {
     transform: translateY(-5%);
   }
 }
@@ -406,7 +414,7 @@
   .switches button {
     height: 31px;
   }
-  #live {
+  :is(#live, #records-blend) {
     transform: translateY(-5%);
   }
 }
@@ -431,7 +439,7 @@
   background: linear-gradient(#78b5dd 0%, #dee6e4 37%, #b8c7ba 45%, #82966d 64%, #435638 93%);
   filter: blur(12px);
 }
-#journey[data-model] #live {
+#journey[data-model] :is(#live, #records-blend) {
   filter: contrast(1.055);
 }
 #journey[data-model]::before {
@@ -472,4 +480,28 @@
   #provenance {
     display: none;
   }
+}
+
+/* Keep the range and its keyboard semantics at the requested destination.
+   The visible playhead follows the actual geometry, also when reversing. */
+#ticks.playing + #time {
+  opacity: 0;
+}
+#ticks.playing::after {
+  content: '';
+  position: absolute;
+  left: var(--cursor);
+  transform: translateX(-50%);
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 3px solid var(--glass);
+  background: var(--gold);
+  box-shadow:
+    0 0 0 1px var(--gold),
+    0 0 14px #ffda8b88;
+}
+.track:focus-within #ticks.playing::after {
+  outline: 2px solid white;
+  outline-offset: 3px;
 }

@@ -115,6 +115,53 @@ Detailstufe, die Rückkehr zur Startansicht und den Sprung von der Übersicht au
 eine ausgewählte Platte. Für einen zusätzlichen Zeitvergleich unter erzwungenem
 Software-WebGL kann man `BENCH_GL=1 npm run bench` ausführen.
 
+## Zeitwechsel in 3D
+
+Jeder unabhängig veränderliche Baukörper bekommt über `Site.building` einen
+stabilen Schlüssel. Ein neues Geschoss, ein Anbau oder ein eigener Dachstuhl
+mit anderer Traufhöhe kann so eine eigene Gruppe bilden. Innerhalb des
+Baukörpers gehören Flächen standardmäßig zur Wand. `Site.element` fasst
+zusammengehörige Teile über Materialgrenzen hinweg zusammen. So bewegen sich
+Holz, Beschläge und Bemalung eines Ladens gemeinsam.
+
+| Bauteil | Bezugspunkt im Modell | Bewegung beim Aufbau |
+| --- | --- | --- |
+| Wand | Unterkante und Traufe des Baukörpers | Aus dem Boden heben |
+| Dach | Punkt an der Traufe | Mit dem Giebel entlang der halben Dachhöhe entfalten, flache Dächer kippen |
+| Fenster | Mitte der Öffnung und Auswärtsrichtung | Rahmen und Sprossen nach Höhe und Lage versetzt aus der Laibung schieben |
+| Fensterladen | Scharnier und Anschlagseite | Um die senkrechte Achse schwingen |
+| Tür | Mitte der Schwelle und Auswärtsrichtung | Portal über der Schwelle aufrichten |
+| Kamin | Ansatz am Dach | Zuletzt aus dem Dach schieben |
+| Baum, Ausstattung | Fußpunkt | Aufrichten, dann seitlich ausbreiten |
+
+`tools/design/mesh.ts` schreibt vor die Dreiecksdaten ein UTF-8-Verzeichnis
+mit Bauteilen und Bereichen je Material. Ein Little-Endian-Uint32 gibt seine
+Bytelänge an. Falls nötig folgt ein Füllbyte zur Ausrichtung der Int16-Daten.
+Das Ensemble braucht 27.778 Byte für das Verzeichnis. Die Zahl der Dreiecke
+und der Zeichenaufrufe je ruhendem Modell bleibt gleich.
+
+`src/real/morph.ts` vergleicht Baukörperschlüssel, Bauteilart und den auf Zentimeter
+gerundeten Bezugspunkt beider Zustände. Gleich zugeordnete Teile bleiben
+stehen. Ihre Farb- und Geometrieunterschiede werden überblendet. Für einen
+kompletten Ersatzbau am selben Ort vergibt der Modellierer einen neuen
+Schlüssel. Überlappen die achsenparallelen Grundrissgrenzen zweier entfallender
+und hinzukommender Baukörper, trennt der Ablauf Abbau und Aufbau zeitlich.
+Dieser konservative Test kann auch bei benachbarten schrägen Bauten auslösen.
+
+`src/real/fold.ts` teilt nur bewegte Dreiecke an den benötigten Faltlinien
+und interpoliert beide Texturkoordinatenpaare. Jedes Bild entsteht aus den
+unveränderten Ausgangskoordinaten. `src/real/transition.ts` steuert die Zeit
+und zeichnet die bewegten Teile mit demselben Tiefentest wie die Umgebung.
+Nur beim Überblenden der beiden Aufnahmen oder Lichtzustände ist ein zweiter
+Zeichendurchlauf nötig. CPU und WebGL verwenden dieselben Zwischenstände.
+Der Browser lädt das Modul erst beim ersten animierten Wechsel.
+
+Bei unveränderter Kamera speichert der CPU-Renderer Farbe und Tiefe der
+festen Teile je Bauzustand für die Dauer des Wechsels. Eine andere Kamerapose
+oder Auflösung verwirft beide Bilder. `npm run profile` vergleicht zwölf
+solcher Zwischenbilder pixelgenau mit einer vollständigen Neuberechnung,
+einschließlich Kameraschwenk und Größenänderung.
+
 ## Grenzen und nächster Ausbau
 
 Die 1.000 Platten testen Sichtbarkeit, Wiederverwendung und Kameraführung. Der

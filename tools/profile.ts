@@ -95,6 +95,41 @@ try {
     assert.equal(row.shadowErrors, 0, 'Schatten hängen von der Zeichenreihenfolge ab')
     assert.ok(row.delta < 4, 'Abweichung zur ruhenden Ansicht zu groß')
   }
+  // Compare both cached lighting records with a fresh depth test for every
+  // pixel. Reuse the same view at different times, then move and resize it.
+  const differences = await page.evaluate(async () => {
+    const { model } = await import('/src/real/architecture.ts' as string)
+    const { morph } = await import('/src/real/morph.ts' as string)
+    const { raster } = await import('/src/real/render.ts' as string)
+    const plan = morph(await model('palas'), await model('castle'))
+    const layers: import('../src/real/render.ts').Layer[] = plan.layers
+    const canvas = document.createElement('canvas'),
+      draw = raster(canvas)
+    const pose = { yaw: -0.43, tilt: 0.34, zoom: 1.03, center: [-5, 6.1, 2] }
+    let differences = 0
+    for (const [w, yaw, t] of [
+      [432, -0.43, 0.28],
+      [432, -0.43, 0.51],
+      [432, -0.43, 0.74],
+      [432, -2.77, 0.74],
+      [390, -2.77, 0.74],
+      [390, -2.77, 0.32],
+    ]) {
+      pose.yaw = yaw
+      plan.sample(t)
+      for (const side of [-1, 1]) {
+        const capture = () => canvas.getContext('2d')!.getImageData(0, 0, w, 316).data
+        draw(layers, pose, w, 316, true, side)
+        const cached = capture()
+        draw([...layers.filter((l) => l.side === side), ...layers.filter((l) => !l.side)], pose, w, 316, true)
+        const fresh = capture()
+        for (let i = 0; i < fresh.length; i++) if (cached[i] !== fresh[i]) differences++
+      }
+    }
+    return differences
+  })
+  console.log('Zeitwechsel CPU, abweichende Farbkanäle', differences)
+  assert.equal(differences, 0, 'Die Wiederverwendung des Hintergrunds verändert das Bild')
   if (process.env.IMAGES) {
     mkdirSync(process.env.IMAGES, { recursive: true })
     rows.forEach((row, i) =>

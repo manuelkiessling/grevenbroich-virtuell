@@ -6,7 +6,10 @@ Das Papiermodell basiert auf amtlichen Gebäudegrundrissen, Höhen und Fotografi
 1. Drehe die Papierplatte oder wähle den Schlosshof und den Südwestgiebel unten links.
 2. **In die Realität** öffnet das **Detailmodell**. Per Doppelklick auf ein
    Fenster kannst du das Schloss um dieses Detail drehen. Der Regler wechselt
-   zwischen dem frühen Palas und dem heutigen Ensemble.
+   zwischen dem frühen Palas und dem heutigen Ensemble. Wähle **Hof** und
+   gehe zuerst zum Palas, dann zurück zum Ensemble. Links wachsen die
+   Fachwerkwände empor, das Dach faltet sich auf und die Kamine folgen.
+   Der Gegenpfeil kehrt die Bewegung auch unterwegs um.
 3. **Foto-3D** zeigt denselben Blick mit den bisherigen Fototexturen. Hier
    gibt es 19 Zeitpunkte von 1909 bis 2025. Wähle zum Beispiel 2008 und
    wechsle zwischen den beiden Darstellungen. Jahr, Blickwinkel und Zoom

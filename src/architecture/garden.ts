@@ -9,35 +9,37 @@ export function garden(site: Site, early: boolean) {
   const circle = (angle: number, r: number, y: number): Point => [r * Math.cos(angle), y, r * Math.sin(angle)]
   function tree(east: number, south: number, h: number, tint: 'leaf' | 'linden' | 'beech' = 'leaf') {
     const base = at(local([east, south]), -0.11)
-    const fork = plus(base, [0.07 * h * rng(), h * 0.38, 0.026 * h])
-    site.pipe('bark', base, fork, h * 0.019, 6)
-    for (let i = 0; i < 8; i++) {
-      const angle = i * 2.399 + 2 * rng()
-      const end = plus(
-        fork,
-        circle(angle, h * (i < 6 ? 0.175 : 0.069), h * (i < 6 ? 0.13 + 0.15 * rng() : 0.37)),
-      )
-      site.pipe('bark', plus(base, mul(minus(fork, base), 0.75 + rng() * 0.25)), end, h * 0.008, 4)
-      for (let j = 0; j < 6; j++) {
-        const a = j * 2.399 + rng()
-        const distance = (0.03 + 0.111 * rng()) * h
-        const center = plus(end, circle(a, distance, (rng() - 0.34) * 0.21 * h))
-        // Oblique cards keep the crown full from above and from the street.
-        const radius = (0.123 + rng() * 0.095) * h
-        const slope = rng() * 1.45
-        const normal = circle(a, Math.cos(slope), Math.sin(slope))
-        const right = mul(unit(cross(up, normal)), radius)
-        const vertical = cross(normal, right)
-        const point = (x: number, y: number) => plus(plus(center, mul(right, x)), mul(vertical, y))
-        site.patch(
-          tint,
-          [point(-1, -1), point(1, -1), point(1, 1), point(-1, 1)],
-          unit(right),
-          unit(vertical),
-          0.11,
+    site.element('tree', base, () => {
+      const fork = plus(base, [0.07 * h * rng(), h * 0.38, 0.026 * h])
+      site.pipe('bark', base, fork, h * 0.019, 6)
+      for (let i = 0; i < 8; i++) {
+        const angle = i * 2.399 + 2 * rng()
+        const end = plus(
+          fork,
+          circle(angle, h * (i < 6 ? 0.175 : 0.069), h * (i < 6 ? 0.13 + 0.15 * rng() : 0.37)),
         )
+        site.pipe('bark', plus(base, mul(minus(fork, base), 0.75 + rng() * 0.25)), end, h * 0.008, 4)
+        for (let j = 0; j < 6; j++) {
+          const a = j * 2.399 + rng()
+          const distance = (0.03 + 0.111 * rng()) * h
+          const center = plus(end, circle(a, distance, (rng() - 0.34) * 0.21 * h))
+          // Oblique cards keep the crown full from above and from the street.
+          const radius = (0.123 + rng() * 0.095) * h
+          const slope = rng() * 1.45
+          const normal = circle(a, Math.cos(slope), Math.sin(slope))
+          const right = mul(unit(cross(up, normal)), radius)
+          const vertical = cross(normal, right)
+          const point = (x: number, y: number) => plus(plus(center, mul(right, x)), mul(vertical, y))
+          site.patch(
+            tint,
+            [point(-1, -1), point(1, -1), point(1, 1), point(-1, 1)],
+            unit(right),
+            unit(vertical),
+            0.11,
+          )
+        }
       }
-    }
+    })
   }
   for (const [x, z, h] of [
     [-51, 7, 13],

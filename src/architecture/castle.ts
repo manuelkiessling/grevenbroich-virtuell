@@ -16,55 +16,59 @@ function roof(
   const start = at(mid(a, d), peak),
     end = at(mid(b, c), peak),
     along = unit(minus(end, start))
-  const bias = (q: Point, p: Point) => plus(q, mul(unit(minus(q, p)), 0.315))
-  for (const [i, j] of [
-    [a, b],
-    [d, c],
-  ]) {
-    const l = bias(at(i, h), start),
-      r = bias(at(j, h), end)
-    const slope = unit(minus(start, l))
-    // Two triangles follow a slightly tapered ridge. Real edge depth and gutter.
-    site.patch(finish, [l, r, end], along, slope)
-    site.patch(finish, [l, end, start], along, slope)
-    if (lights && i === a) {
-      for (const t of [0.22, 0.43, 0.65, 0.82]) {
-        const center = plus(l, mul(minus(r, l), t))
-        const corner = (x: number, y: number, h: number) =>
-          plus(plus(plus(center, mul(slope, y)), mul(along, x)), mul(up, h))
-        for (const [f, w, h] of [
-          ['lead', 0.46, 0.1],
-          ['frame', 0.39, 0.14],
-          ['pane', 0.32, 0.19],
-        ] as const) {
-          const p = (x: number, y: number) => corner(x, 2.05 + y, h)
-          site.patch(f, [p(-w, -w), p(w, -w), p(w, w), p(-w, w)], along, slope)
+  site.element('roof', at(a, h), () => {
+    const bias = (q: Point, p: Point) => plus(q, mul(unit(minus(q, p)), 0.315))
+    for (const [i, j] of [
+      [a, b],
+      [d, c],
+    ]) {
+      const l = bias(at(i, h), start),
+        r = bias(at(j, h), end)
+      const slope = unit(minus(start, l))
+      // Two triangles follow a slightly tapered ridge. Real edge depth and gutter.
+      site.patch(finish, [l, r, end], along, slope)
+      site.patch(finish, [l, end, start], along, slope)
+      if (lights && i === a) {
+        for (const t of [0.22, 0.43, 0.65, 0.82]) {
+          const center = plus(l, mul(minus(r, l), t))
+          const corner = (x: number, y: number, h: number) =>
+            plus(plus(plus(center, mul(slope, y)), mul(along, x)), mul(up, h))
+          for (const [f, w, h] of [
+            ['lead', 0.46, 0.1],
+            ['frame', 0.39, 0.14],
+            ['pane', 0.32, 0.19],
+          ] as const) {
+            const p = (x: number, y: number) => corner(x, 2.05 + y, h)
+            site.patch(f, [p(-w, -w), p(w, -w), p(w, w), p(-w, w)], along, slope)
+          }
         }
       }
+      site.patch('oak', [l, r, minus(r, mul(up, 0.21)), minus(l, mul(up, 0.21))], along, up)
+      site.pipe('lead', minus(l, mul(up, 0.12)), minus(r, mul(up, 0.12)), 0.11, 8)
     }
-    site.patch('oak', [l, r, minus(r, mul(up, 0.21)), minus(l, mul(up, 0.21))], along, up)
-    site.pipe('lead', minus(l, mul(up, 0.12)), minus(r, mul(up, 0.12)), 0.11, 8)
-  }
-  site.pipe(finish === 'tile' ? 'red' : 'lead', start, end, 0.123, 8)
+    site.pipe(finish === 'tile' ? 'red' : 'lead', start, end, 0.123, 8)
+  })
   return [start, end]
 }
 function stack(site: Site, p: Point, r: number) {
-  const [x, y, z] = p
-  const square: Plan[] = [
-    [x - r, z - r],
-    [x + r, z - r],
-    [x + r, z + r],
-    [x - r, z + r],
-  ]
-  for (let i = 0; i < 4; i++) {
-    const wall = new Wall(site, square[i], square[(i + 1) % 4])
-    wall.panel('historic', 0, y - 1.42, 2 * r, 2.38)
-    wall.box('plinth', -0.055, y + 0.8, 2 * r + 0.11, 0.16, 0, 0.063)
-  }
-  site.patch(
-    'iron',
-    square.map((q) => at(q, y + 0.955)),
-  )
+  site.element('chimney', p, () => {
+    const [x, y, z] = p
+    const square: Plan[] = [
+      [x - r, z - r],
+      [x + r, z - r],
+      [x + r, z + r],
+      [x - r, z + r],
+    ]
+    for (let i = 0; i < 4; i++) {
+      const wall = new Wall(site, square[i], square[(i + 1) % 4])
+      wall.panel('historic', 0, y - 1.42, 2 * r, 2.38)
+      wall.box('plinth', -0.055, y + 0.8, 2 * r + 0.11, 0.16, 0, 0.063)
+    }
+    site.patch(
+      'iron',
+      square.map((q) => at(q, y + 0.955)),
+    )
+  })
 }
 function gable(w: Wall, old: boolean) {
   const half = w.length / 2
@@ -137,9 +141,11 @@ function tower(site: Site) {
     wall.box('arch', 0, 16.17, wall.length, 0.29, 0, 0.12)
     const left = at(a, 16.5),
       right = at(b, 16.5)
-    site.patch('slate', [left, right, top], wall.u, unit(minus(top, at(mid(a, b), 16.5))))
-    site.pipe('lead', left, right, 0.106)
-    site.pipe('lead', left, top, 0.048)
+    site.element('roof', left, () => {
+      site.patch('slate', [left, right, top], wall.u, unit(minus(top, at(mid(a, b), 16.5))))
+      site.pipe('lead', left, right, 0.106)
+      site.pipe('lead', left, top, 0.048)
+    })
   }
 }
 function wings(site: Site) {
@@ -233,6 +239,8 @@ function annex(site: Site) {
   }
   const [l, r] = roof(site, ring, 7, 10, 'tile')
   for (const t of [0.22, 0.52, 0.79]) stack(site, plus(l, mul(minus(r, l), t)), 0.28)
+}
+function terrace(site: Site) {
   const low = rings.terrace.map(local)
   for (const [i, a] of low.entries()) {
     const wall = new Wall(site, a, low[(i + 1) % 4])
@@ -241,18 +249,21 @@ function annex(site: Site) {
     wall.build('historic', 3.2)
     wall.box('lead', 0, 3, wall.length, 0.22, 0, 0.092)
   }
-  site.patch(
-    'gravel',
-    low.map((q) => at(q, 3.2)),
+  site.element('roof', at(low[0], 3.2), () =>
+    site.patch(
+      'gravel',
+      low.map((q) => at(q, 3.2)),
+    ),
   )
 }
 export function architecture(early = false) {
   const site = new Site()
-  hall(site, early)
+  site.building('palas', () => hall(site, early))
   if (!early) {
-    wings(site)
-    tower(site)
-    annex(site)
+    site.building('west', () => wings(site))
+    site.building('tower', () => tower(site))
+    site.building('annex', () => annex(site))
+    site.building('terrace', () => terrace(site))
   }
   grounds(site, early)
   return site

@@ -13,6 +13,51 @@ async function afterPaint(page: Page) {
     () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
   )
 }
+async function checkTransition(page: Page) {
+  const live = page.locator('#live')
+  const still = (year: number) =>
+    page.waitForSelector('#live[data-state="still"][data-year="' + year + '"]', { timeout: 15000 })
+  const loaded = () =>
+    page.evaluate(() =>
+      performance.getEntriesByType('resource').some((r) => r.name.includes('/assets/transition-')),
+    )
+  await still(2025)
+  assert.equal(await loaded(), false, 'Die Animation wurde bereits bei reduzierter Bewegung geladen')
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.locator('#earlier').click()
+  await page.waitForSelector('#live[data-state=morphing]')
+  assert.equal(await loaded(), true)
+  // Reverse from inside a frame, even when software GL renders slowly.
+  const at = await page.evaluate(
+    () =>
+      new Promise<number>((resolve, reject) => {
+        const canvas = document.querySelector<HTMLCanvasElement>('#live')!
+        function flip() {
+          if (canvas.dataset.state !== 'morphing') return reject(Error('Kein Übergang'))
+          const p = Number(canvas.dataset.progress)
+          if (p < 0.24) return requestAnimationFrame(flip)
+          document.querySelector<HTMLButtonElement>('#later')!.click()
+          requestAnimationFrame(() => resolve(Number(canvas.dataset.progress)))
+        }
+        flip()
+      }),
+  )
+  assert.ok(at >= 0.24 && at < 1)
+  await still(2025)
+  assert.equal(await live.getAttribute('data-progress'), null)
+  assert.equal(await page.locator('#records-blend').isVisible(), false)
+  await page.locator('#earlier').click()
+  await still(1909)
+  assert.equal(await live.getAttribute('data-view'), 'palas')
+  await page.locator('#later').click()
+  await page.waitForSelector('#live[data-state=morphing]')
+  await page.keyboard.press('Escape')
+  await afterPaint(page)
+  assert.equal(await live.getAttribute('data-progress'), null)
+  assert.equal(await page.locator('#ticks.playing').count(), 0)
+  console.log('Zeitwechsel mit Umkehr und Abbruch', await live.getAttribute('data-renderer'))
+}
+
 async function checkSchloss(page: Page, requests: Set<string>) {
   const model = page.locator('#model')
   assert.equal(await model.getAttribute('data-scene'), 'altes-schloss')
@@ -279,8 +324,7 @@ try {
       await page.getByLabel('Blickwinkel auswählen').selectOption({ label: 'Altes Schloss' })
       await page.waitForSelector('canvas[data-scene="altes-schloss"][data-ready="still"]')
       await page.locator('#jump').click()
-      await page.locator('#live').waitFor()
-      await page.keyboard.press('Escape')
+      await checkTransition(page)
       assert.equal(await page.locator('#journey').isVisible(), false)
       assert.deepEqual(errors, [])
     } finally {

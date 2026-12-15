@@ -1,4 +1,4 @@
-// Fixed order on disk. A mesh starts with one Uint32 vertex count per finish.
+// Fixed order on disk. Mesh starts with an aligned, length-prefixed part directory.
 // Metres per repeat are also used for software texture filtering.
 export const materials = {
   solid: 0,

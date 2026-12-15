@@ -4,6 +4,8 @@ const vertex = `#version 300 es
 layout(location=0) in vec3 point;
 layout(location=1) in vec2 coord;
 layout(location=2) in vec2 repeatUV;
+layout(location=3) in float correction;
+out float lighting;
 out vec2 tile;
 uniform vec4 u,v,w;
 uniform vec2 shift;
@@ -14,11 +16,13 @@ void main(){
   gl_Position=vec4(dot(u,p),dot(v,p),d-2.,d);
   uv=coord;
   tile=repeatUV+shift;
+  lighting=correction;
 }`
 const fragment = `#version 300 es
 precision highp float;
 uniform sampler2D photo,material;
 in vec2 tile;
+in float lighting;
 uniform bool detailed;
 uniform float gain;
 uniform bool terrain;
@@ -30,7 +34,7 @@ void main(){
   vec4 surface=detailed?texture(material,tile):vec4(0.5,0.5,0.5,1.);
   if(surface.a<0.45)discard;
   vec3 pigment=detailed?surface.rgb*(255./128.):vec3(1.);
-  color=vec4(texture(photo,uv).rgb*gain*a*pigment,a);
+  color=vec4(texture(photo,uv).rgb*gain*a*pigment*lighting,a);
 }`
 
 /** Hardware path for the real scene only. CPU and GL share the exact
@@ -65,10 +69,10 @@ export function gpu(canvas: HTMLCanvasElement) {
   gl.uniform1i(gl.getUniformLocation(program, 'material'), 1)
   const detailed = gl.getUniformLocation(program, 'detailed')
   const shift = gl.getUniformLocation(program, 'shift')
-  function upload(vertices: Float32Array) {
+  function upload(vertices: Float32Array, dynamic = false) {
     const buffer = gl.createBuffer()!
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
-    gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW)
+    gl.bufferData(gl.ARRAY_BUFFER, vertices, dynamic ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW)
     buffers.set(vertices, buffer)
   }
   function texture(image: HTMLImageElement | HTMLCanvasElement, repeat: boolean, atlas = false) {
@@ -83,7 +87,7 @@ export function gpu(canvas: HTMLCanvasElement) {
     textures.set(image, tex)
   }
   let active: Layer[] = []
-  return (layers: Layer[], pose: Orbit, width: number, height: number) => {
+  return (layers: Layer[], pose: Orbit, width: number, height: number, _moving?: boolean, side?: -1 | 1) => {
     if (active !== layers) {
       for (const [img, t] of textures)
         if (!layers.some((l) => (l.surface ?? l.image) === img || l.detail?.image === img)) {
@@ -93,7 +97,8 @@ export function gpu(canvas: HTMLCanvasElement) {
       for (const b of buffers.values()) gl.deleteBuffer(b)
       buffers.clear()
       for (const layer of layers) {
-        upload(layer.vertices)
+        upload(layer.vertices, layer.dynamic)
+        if (layer.shading) upload(layer.shading, true)
         texture(layer.surface ?? layer.image, false, layer.atlas)
         if (layer.detail) {
           upload(layer.detail.coords)
@@ -119,9 +124,20 @@ export function gpu(canvas: HTMLCanvasElement) {
     )
     gl.uniform4fv(w, z)
     for (const layer of layers) {
+      if (layer.side && layer.side !== side) continue
       gl.bindBuffer(gl.ARRAY_BUFFER, buffers.get(layer.vertices)!)
+      if (layer.dynamic) gl.bufferSubData(gl.ARRAY_BUFFER, 0, layer.vertices)
       gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0)
       gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12)
+      if (layer.shading) {
+        gl.enableVertexAttribArray(3)
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffers.get(layer.shading)!)
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, layer.shading)
+        gl.vertexAttribPointer(3, 1, gl.FLOAT, false, 0, 0)
+      } else {
+        gl.disableVertexAttribArray(3)
+        gl.vertexAttrib1f(3, 1)
+      }
       gl.uniform1i(detailed, layer.detail ? 1 : 0)
       gl.uniform2fv(shift, reflection(layer, pose))
       if (layer.detail) {

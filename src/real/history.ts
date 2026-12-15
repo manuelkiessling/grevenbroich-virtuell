@@ -73,11 +73,18 @@ export async function reconstruct(
   const [tile, view] = await Promise.all([load(moment.aerial), load(moment.south)])
   const south = early ? source(view, 510, 717) : source(view, 492, 740)
   const layers: Layer[] = []
-  function face(tex: Texture, points: Point[], coords: Plan[], light = 1) {
+  let owner = 'palas'
+  function add(layer: Layer, anchor?: Point) {
+    layer.ranges = [
+      { part: { owner, kind: anchor ? 'roof' : 'wall', anchor }, start: 0, end: layer.vertices.length / 5 },
+    ]
+    layers.push(layer)
+  }
+  function face(tex: Texture, points: Point[], coords: Plan[], light = 1, anchor?: Point) {
     const data: number[] = []
     for (let i = 2; i < points.length; i++)
       for (const j of [0, i - 1, i]) data.push(...points[j], coords[j][0] / tex.w, coords[j][1] / tex.h)
-    layers.push({ vertices: new Float32Array(data), image: tex.image, light })
+    add({ vertices: new Float32Array(data), image: tex.image, light }, anchor)
   }
   function wall(a: Plan, b: Plan, height: number, tex: Texture, corners: Surface, light = 1) {
     const sample = projector(corners)
@@ -97,7 +104,7 @@ export async function reconstruct(
         put(i, j + 1)
         put(i, j)
       }
-    layers.push({ vertices: new Float32Array(data), image: tex.image, light })
+    add({ vertices: new Float32Array(data), image: tex.image, light })
   }
   function roof(points: Point[], light: number) {
     face(
@@ -105,6 +112,7 @@ export async function reconstruct(
       points,
       points.map(([x, , z]) => uv(x, z) as Plan),
       light * (moment.aerial === 'dop-2007' ? 0.63 : 0.9),
+      points[0],
     )
   }
   const main = rings.palas.map(local)
@@ -189,6 +197,7 @@ export async function reconstruct(
       [387, 427],
       [325, 427],
     ])
+    owner = 'tower'
     for (const [l, r] of [
       [s, t],
       [t, u],
@@ -231,6 +240,7 @@ export async function reconstruct(
           1.06,
         )
     }
+    owner = 'west'
     const [i, j, k, l, m, n] = rings.west.map(local)
     wing([i, j, m, n], 11.9, 14.2)
     wing([j, k, l, m], 11.9, 14.2)
@@ -269,6 +279,7 @@ export async function reconstruct(
       ],
       1.3,
     )
+    owner = 'annex'
     const [e, f, g, h] = rings.annex.map(local)
     wing([e, f, g, h], 7, 10)
     const annex = legacy ? source(annexPic, 550, 365) : source(annexPic, 600, 399)
@@ -288,6 +299,7 @@ export async function reconstruct(
     wall(f, e, 7, annex, panels, 1.17)
     wall(g, f, 7, annex, panels, 0.96)
     wall(h, g, 7, annex, panels, 1.1)
+    owner = 'terrace'
     const terrace = rings.terrace.map(local)
     roof(
       terrace.map((q) => at(q, 3.2)),

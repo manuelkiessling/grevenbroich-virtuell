@@ -24,24 +24,26 @@ export function courtyard(w: Wall) {
   w.box('oak', 22.68, 2.95, 4.27, 0.39, 0, 0.5)
   for (const cx of [20.4, 26]) {
     const origin = w.p(cx, 0, 3.32)
-    const p = (i: number, r: number, y: number): Point =>
-      plus(origin, [Math.cos((i * Math.PI) / 4) * r, y, Math.sin((i * Math.PI) / 4) * r])
-    site.pipe('plinth', origin, p(0, 0, 0.112), 0.51, 8)
-    site.pipe('lead', origin, p(0, 0, 3.53), 0.046, 8)
-    for (let i = 0; i < 8; i++) {
-      const a = p(i, 2.51, 2.63),
-        b = p(i + 1, 2.51, 2.63)
-      site.patch('awning', [a, b, p(0, 0, 3.47)])
-      site.patch('awning', [a, b, p(i + 1, 2.51, 2.51), p(i, 2.51, 2.51)])
-      rail(a, p(0, 0, 3.45), 0.017)
-    }
-    for (const sign of [-1, 1]) {
-      const x = cx + sign * 1.35
-      const axis = (y: number) => w.p(x, y, 3.38)
-      site.pipe('iron', axis(0), axis(0.76), 0.062, 6)
-      site.pipe('oak', axis(0.72), axis(0.81), 0.55, 10)
-      site.pipe('red', w.p(x, 0, 5.67), w.p(x, 0.52, 5.67), 0.32, 9)
-      site.pipe('hedge', w.p(x, 0.51, 5.67), w.p(x, 1.25, 5.67), 0.28, 7)
-    }
+    site.element('furniture', origin, () => {
+      const p = (i: number, r: number, y: number): Point =>
+        plus(origin, [Math.cos((i * Math.PI) / 4) * r, y, Math.sin((i * Math.PI) / 4) * r])
+      site.pipe('plinth', origin, p(0, 0, 0.112), 0.51, 8)
+      site.pipe('lead', origin, p(0, 0, 3.53), 0.046, 8)
+      for (let i = 0; i < 8; i++) {
+        const a = p(i, 2.51, 2.63),
+          b = p(i + 1, 2.51, 2.63)
+        site.patch('awning', [a, b, p(0, 0, 3.47)])
+        site.patch('awning', [a, b, p(i + 1, 2.51, 2.51), p(i, 2.51, 2.51)])
+        rail(a, p(0, 0, 3.45), 0.017)
+      }
+      for (const sign of [-1, 1]) {
+        const x = cx + sign * 1.35
+        const axis = (y: number) => w.p(x, y, 3.38)
+        site.pipe('iron', axis(0), axis(0.76), 0.062, 6)
+        site.pipe('oak', axis(0.72), axis(0.81), 0.55, 10)
+        site.pipe('red', w.p(x, 0, 5.67), w.p(x, 0.52, 5.67), 0.32, 9)
+        site.pipe('hedge', w.p(x, 0.51, 5.67), w.p(x, 1.25, 5.67), 0.28, 7)
+      }
+    })
   }
 }

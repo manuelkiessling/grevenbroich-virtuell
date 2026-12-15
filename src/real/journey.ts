@@ -6,6 +6,7 @@ import { focus } from './focus.ts'
 import { model } from './architecture.ts'
 import { survey } from './assets.ts'
 import type { PlaceDetails } from '../domain/catalog.ts'
+import type { Scene, Transition } from './transition.ts'
 import { reconstruct } from './history.ts'
 
 const poses: Record<string, () => Orbit> = {
@@ -22,6 +23,7 @@ export function travel(place: PlaceDetails) {
   let canvas = dialog.querySelector<HTMLCanvasElement>('#live')!
   const slider = dialog.querySelector<HTMLInputElement>('#time')!
   const status = get('journey-loading')
+  const ticks = get('ticks')
   let draw: ReturnType<typeof raster>
   let accelerated = document.querySelector<HTMLCanvasElement>('#model')!.dataset.renderer === 'WebGL 2'
   if (accelerated) {
@@ -43,17 +45,49 @@ export function travel(place: PlaceDetails) {
   canvas.dataset.renderer = accelerated ? 'WebGL 2' : 'CPU'
   let orbit = poses.home(),
     layers: Layer[] = []
+  const overlay = document.createElement('canvas')
+  overlay.id = 'records-blend'
+  overlay.hidden = true
+  overlay.setAttribute('aria-hidden', 'true')
+  canvas.after(overlay)
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  let scene: Scene | undefined
+  let pending = false
+  let animation: Transition | undefined
+  let motion: typeof import('./transition.ts') | undefined
   let raf = 0,
     timer = 0,
     flight = 0,
     version = 0,
     coarse = false
-  function render() {
+  function render(now: number) {
     raf = 0
-    if (!dialog.open || !layers.length || dialog.classList.contains('loading')) return
+    if (!dialog.open || !layers.length || pending) return
     const w = canvas.clientWidth,
       h = canvas.clientHeight
     if (!w || !h) return
+    if (animation && !reduced.matches) {
+      const frame = animation.frame(now)
+      if (!frame.done) {
+        const scale = Math.min(1.5, Math.sqrt((accelerated ? 780000 : detailed ? 188000 : 255000) / (w * h)))
+        motion!.paint(
+          canvas,
+          overlay,
+          draw,
+          orbit,
+          Math.max(1, Math.round(w * scale)),
+          Math.max(1, Math.round(h * scale)),
+          frame,
+        )
+        ticks.classList.add('playing')
+        ticks.style.setProperty('--cursor', (100 * frame.index) / (last || 1) + '%')
+        canvas.dataset.state = 'morphing'
+        canvas.dataset.progress = frame.progress.toFixed(4)
+        raf = requestAnimationFrame(render)
+        return
+      }
+    }
+    stopMorph()
     const movingPixels = accelerated ? 800000 : detailed ? 165000 : 205000
     const scale = Math.min(
       detailed && !coarse ? 2 : 1.55,
@@ -61,6 +95,15 @@ export function travel(place: PlaceDetails) {
     )
     draw(layers, orbit, Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)), coarse)
     canvas.dataset.state = coarse ? 'moving' : 'still'
+  }
+  function stopMorph() {
+    animation = undefined
+    overlay.hidden = true
+    if (canvas.dataset.progress) {
+      ticks.classList.remove('playing')
+      ticks.style.removeProperty('--cursor')
+      delete canvas.dataset.progress
+    }
   }
   function changed() {
     coarse = true
@@ -145,7 +188,7 @@ export function travel(place: PlaceDetails) {
     canvas.onpointercancel =
       (e: PointerEvent) => pointers.delete(e.pointerId)
   canvas.ondblclick = (e) => {
-    if (dialog.classList.contains('loading')) return
+    if (animation || canvas.dataset.state === 'loading') return
     const rect = canvas.getBoundingClientRect()
     const to = focus(layers, orbit, rect.width, rect.height, e.clientX - rect.left, e.clientY - rect.top)
     if (to) fly(to)
@@ -203,10 +246,10 @@ export function travel(place: PlaceDetails) {
     }
     get('detail-view').setAttribute('aria-pressed', String(detail))
     get('photo-view').setAttribute('aria-pressed', String(!detail))
-    get('ticks').replaceChildren()
+    ticks.replaceChildren()
     get('stops').replaceChildren()
     for (const [i, y] of labels.entries()) {
-      get('ticks').append(document.createElement('i'))
+      ticks.append(document.createElement('i'))
       if (i % Math.max(1, Math.ceil(last / 3)) === 0 || i === last) {
         const label = document.createElement('span')
         label.style.left = (100 * i) / (last || 1) + '%'
@@ -216,12 +259,13 @@ export function travel(place: PlaceDetails) {
     }
     // Preserve the actual comparison year on round trips, even when several
     // photographs share one model. Only moving to another era selects its anchor.
-    visit(detail ? place.models.findIndex((m) => m.years.includes(selected)) : years.indexOf(selected))
+    visit(detail ? place.models.findIndex((m) => m.years.includes(selected)) : years.indexOf(selected), false)
   }
   get('detail-view').onclick = () => timeline(true)
   get('photo-view').onclick = () => timeline(false)
-  async function visit(index: number) {
+  async function visit(index: number, timeChange = true) {
     const current = ++version
+    pending = true
     const building = detailed ? place.models[index] : undefined
     if (building) {
       if (!building.years.includes(selected)) selected = building.year
@@ -248,17 +292,53 @@ export function travel(place: PlaceDetails) {
       ['later', index === last],
     ] as const)
       get(id).toggleAttribute('disabled', disabled)
-    status.hidden = false
-    status.textContent = 'Schlossplatz ' + year + ' wird geladen …'
-    dialog.classList.add('loading')
+    const key = building?.id ?? 'photo-' + year
+    const animate = timeChange && scene && !reduced.matches && key !== scene.key
+    // Keep the last complete view visible on a cold fetch. A fast reversal
+    // uses the current pose and the same two immutable endpoint scenes.
+    const flip = animate && animation && (animation.from.key === key || animation.to.key === key)
+    const loading = window.setTimeout(() => {
+      if (current === version && canvas.dataset.state === 'loading') {
+        status.hidden = false
+        status.textContent = 'Schlossplatz ' + year + ' wird geladen …'
+      }
+    }, 350)
+    status.hidden = true
     try {
-      const data = await (building
-        ? model(building.id)
-        : moment.kind === 'survey'
-          ? survey(place, moment)
-          : reconstruct(place, moment))
-      if (current !== version) return
-      layers = data
+      let next: Scene
+      let nextAnimation: Transition | undefined
+      if (flip && animation) {
+        next = animation.from.key === key ? animation.from : animation.to
+        animation.aim(key)
+        nextAnimation = animation
+      } else {
+        const [data, engine] = await Promise.all([
+          building
+            ? model(building.id)
+            : moment.kind === 'survey'
+              ? survey(place, moment)
+              : reconstruct(place, moment),
+          animate ? import('./transition.ts') : undefined,
+        ])
+        if (current !== version) return
+        const epoch = place.models.find((m) => m.years.includes(year))
+        next = { key, index, layers: data, epoch: epoch?.id }
+        if (!building && moment.kind === 'survey' && epoch) {
+          const nearest = place.moments
+            .filter((m) => m.kind === 'reconstruction' && epoch.years.includes(m.year))
+            .sort((a, b) => Math.abs(a.year - year) - Math.abs(b.year - year))[0]
+          if (nearest?.kind === 'reconstruction') next.proxy = () => reconstruct(place, nearest)
+        }
+        if (engine && scene) {
+          motion = engine
+          nextAnimation = await motion.transition(scene, next)
+        }
+        if (current !== version) return
+      }
+      pending = false
+      scene = next
+      layers = next.layers
+      animation = nextAnimation
       get('horizon').style.backgroundImage = building
         ? ''
         : 'url("' + layers[layers.length - 1].image.src + '")'
@@ -266,11 +346,18 @@ export function travel(place: PlaceDetails) {
       canvas.dataset.year = String(year)
       canvas.dataset.view = building?.id ?? 'photo'
       canvas.dataset.state = 'loading'
-      dialog.classList.remove('loading')
       status.hidden = true
       changed()
     } catch {
-      if (current === version) status.textContent = 'Ansicht nicht verfügbar. Bitte erneut wählen.'
+      if (current === version) {
+        pending = false
+        if (animation) changed()
+        status.hidden = false
+        status.textContent = 'Ansicht nicht verfügbar. Bitte erneut wählen.'
+        canvas.dataset.state = 'error'
+      }
+    } finally {
+      clearTimeout(loading)
     }
   }
   slider.oninput = () => visit(slider.valueAsNumber)
@@ -282,6 +369,11 @@ export function travel(place: PlaceDetails) {
     cancelAnimationFrame(flight)
     clearTimeout(timer)
     layers = []
+    scene = undefined
+    stopMorph()
+    cancelAnimationFrame(raf)
+    raf = 0
+    overlay.width = 1
     canvas.width = 1
   })
   return (view: string) => {

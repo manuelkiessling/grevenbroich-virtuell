@@ -1,3 +1,4 @@
+import type { Range } from '../architecture/parts.ts'
 import type { Material } from '../architecture/format.ts'
 import { clamp, cross, dot, type Point } from '../math.ts'
 
@@ -7,6 +8,10 @@ export type Layer = {
   vertices: Float32Array
   image: HTMLImageElement
   atlas?: boolean
+  ranges?: Range[]
+  dynamic?: boolean
+  shading?: Float32Array
+  side?: -1 | 1
   detail?: { coords: Float32Array; image: HTMLImageElement; period: number; material: Material }
   light?: number
   terrain?: boolean
@@ -82,17 +87,13 @@ function tile(image: HTMLImageElement, target: number) {
 export function raster(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext('2d')!
   let image: ImageData, depth: Float32Array
-  return (layers: Layer[], pose: Orbit, w: number, h: number, moving = false) => {
-    if (!image || w !== image.width || h !== image.height) {
-      canvas.width = w
-      canvas.height = h
-      image = ctx.createImageData(w, h)
-      depth = new Float32Array(w * h)
-    }
+  // The moving parts share a depth test with the stationary scene. Reuse
+  // both colour and depth only for an identical camera, size and time record.
+  type Background = { rgb: Uint8ClampedArray; depth: Float32Array }
+  const cache = new WeakMap<Layer[], { key: string; frames: Map<number, Background> }>()
+  function triangles(layers: Layer[], pose: Orbit, w: number, h: number, moving: boolean) {
     const { x, y, z } = camera(pose, w, h)
     const rgb = image.data
-    depth.fill(0)
-    rgb.fill(0)
     const p = new Float64Array(15),
       uv = new Float64Array(15)
     const ppm = Math.min(w / 75, h / 54) * pose.zoom
@@ -107,7 +108,7 @@ export function raster(canvas: HTMLCanvasElement) {
       const fast = moving && layer.atlas
       const v = layer.vertices
       const { width: tw, height: th, data } = read(layer.surface ?? layer.image)
-      const light = layer.light ?? 1
+      const gain = layer.light ?? 1
       for (let i = 0; i < v.length; i += 15) {
         let near = false
         for (let j = 0; j < 15; j += 5) {
@@ -152,6 +153,7 @@ export function raster(canvas: HTMLCanvasElement) {
           mid = p[b + 1],
           bottom = p[c + 1]
         if (bottom <= 0 || top >= h || Math.ceil(top) === Math.ceil(bottom)) continue
+        const light = gain * (layer.shading?.[i / 5] ?? 1)
         const ax = p[a],
           dx = p[b] - ax,
           dy = mid - top,
@@ -199,9 +201,9 @@ export function raster(canvas: HTMLCanvasElement) {
             if (fast) {
               const j = (((t * s) | 0) * tw + ((u * s) | 0)) * 4
               const out = index * 4
-              rgb[out] = data[j] * (tex ? tex.data[sample] / 128 : 1)
-              rgb[out + 1] = data[j + 1] * (tex ? tex.data[sample + 1] / 128 : 1)
-              rgb[out + 2] = data[j + 2] * (tex ? tex.data[sample + 2] / 128 : 1)
+              rgb[out] = data[j] * light * (tex ? tex.data[sample] / 128 : 1)
+              rgb[out + 1] = data[j + 1] * light * (tex ? tex.data[sample + 1] / 128 : 1)
+              rgb[out + 2] = data[j + 2] * light * (tex ? tex.data[sample + 2] / 128 : 1)
               rgb[out + 3] = 255
               continue
             }
@@ -227,6 +229,50 @@ export function raster(canvas: HTMLCanvasElement) {
           }
         }
       }
+    }
+  }
+  return (layers: Layer[], pose: Orbit, w: number, h: number, moving = false, pass?: -1 | 1) => {
+    if (!image || w !== image.width || h !== image.height) {
+      canvas.width = w
+      canvas.height = h
+      image = ctx.createImageData(w, h)
+      depth = new Float32Array(w * h)
+    }
+    const rgb = image.data
+    if (pass && moving) {
+      const key = [w, h, pose.yaw, pose.tilt, pose.zoom, ...pose.center].join()
+      let view = cache.get(layers)
+      if (!view || view.key !== key) {
+        view = { key, frames: new Map() }
+        cache.set(layers, view)
+      }
+      const frame = view.frames.get(pass)
+      if (frame) {
+        rgb.set(frame.rgb)
+        depth.set(frame.depth)
+      } else {
+        depth.fill(0)
+        rgb.fill(0)
+        triangles(
+          layers.filter((l) => l.side === pass),
+          pose,
+          w,
+          h,
+          moving,
+        )
+        view.frames.set(pass, { rgb: rgb.slice(), depth: depth.slice() })
+      }
+      triangles(
+        layers.filter((l) => !l.side),
+        pose,
+        w,
+        h,
+        moving,
+      )
+    } else {
+      depth.fill(0)
+      rgb.fill(0)
+      triangles(pass ? layers.filter((l) => !l.side || l.side === pass) : layers, pose, w, h, moving)
     }
     ctx.putImageData(image, 0, 0)
   }

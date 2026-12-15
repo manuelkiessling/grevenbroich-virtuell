@@ -1,3 +1,4 @@
+import type { Part } from './parts.ts'
 import { cross, minus, mul, plus, unit, type Point } from '../math.ts'
 import type { Plan } from '../world/rings.ts'
 
@@ -37,7 +38,7 @@ export const finishes = {
   gravel: ['8c8882', 'stone'],
 } as const
 export type Finish = keyof typeof finishes
-export type Surface = { points: Point[]; finish: Finish; u: Point; v: Point; scale: number }
+export type Surface = { part?: Part; points: Point[]; finish: Finish; u: Point; v: Point; scale: number }
 export const at = ([x, z]: Plan, y: number): Point => [x, y, z]
 export const mid = (a: Plan, b: Plan): Plan => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
 export const up: Point = [0, 1, 0]
@@ -45,8 +46,25 @@ export const xAxis: Point = [1, 0, 0]
 export const zAxis: Point = [0, 0, 1]
 export class Site {
   faces: Surface[] = []
+  private active?: Part
+
+  building(owner: string, draw: () => void) {
+    this.group({ kind: 'wall', owner }, draw)
+  }
+  element(kind: Exclude<Part['kind'], 'wall'>, anchor: Point, draw: () => void, facing?: number) {
+    this.group({ kind, owner: this.active?.owner ?? '', anchor, facing }, draw)
+  }
+  private group(part: Part, draw: () => void) {
+    const previous = this.active
+    this.active = part
+    try {
+      draw()
+    } finally {
+      this.active = previous
+    }
+  }
   patch(finish: Finish, points: Point[], u = xAxis, v = zAxis, scale = 1) {
-    this.faces.push({ points, finish, u, v, scale })
+    this.faces.push({ points, finish, u, v, scale, part: this.active })
   }
   // Polygonal section, including a cap. Used for pipes, rails and ridge seams.
   pipe(finish: Finish, a: Point, b: Point, r: number, sides = 6) {
