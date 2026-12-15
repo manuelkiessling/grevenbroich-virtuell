@@ -11,24 +11,28 @@
     <meta name="google" content="notranslate" />
     <title>Grevenbroich virtuell · Innenstadt</title>
     <link rel="icon" href="./haus.svg" type="image/svg+xml" />
-    <script type="module" crossorigin src="./assets/index-BLElTn5k.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-DDfbhxmK.css">
+    <script type="module" crossorigin src="./assets/index-CAkUbNRS.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Bo04EZ1p.css">
   </head>
   <body>
     <main>
       <canvas
         id="model"
         tabindex="0"
-        aria-label="Drehbares Papiermodell der Innenstadt. Pfeiltasten zum Drehen, Plus und Minus zum Zoomen."
+        aria-label="Drehbares Papiermodell der Innenstadt. Pfeiltasten oder WASD zum Bewegen, Plus und Minus zum Zoomen."
       ></canvas>
       <p id="status" role="status">Das Papiermodell wird aufgebaut …</p>
       <div id="portal" hidden>
-        <button id="jump" aria-label="Zeitreise am Alten Schloss starten, 1909 bis 2025">
+        <button
+          id="jump"
+          title="Zeitreise · Altes Schloss"
+          aria-label="Zeitreise am Alten Schloss starten, 1909 bis 2025"
+        >
           <svg class="clock" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M3 11a9 9 0 1 1 2.8 7.6M3 5.5V11h5.5M12 7v5l3 2" />
           </svg>
           <span id="pin" aria-hidden="true"></span>
-          <span><small>Zeitreise</small>Altes Schloss</span>
+          <span class="caption"><small>Zeitreise</small>Altes Schloss</span>
           <svg class="enter" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
         </button>
       </div>
@@ -108,16 +112,27 @@
         <h2 id="about">Grevenbroicher Innenstadt</h2>
         <p>
           Vom Bahnhof bis zum Schlossstadion. Gebäude, Erft und Straßen basieren auf offenen Geodaten von
-          Geobasis NRW. Geländehöhen sind angeglichen, Bäume und Fassaden vereinfacht.
+          Geobasis NRW. Das Gelände folgt den gemessenen Höhen ohne Überhöhung. Häuser und Bäume sind aus
+          einfachen Papierformen gebaut.
         </p>
         <button class="credits">Geodaten und Bildquellen</button>
         <dl>
           <dt>Drehen &amp; neigen</dt>
-          <dd>Ziehen oder Pfeiltasten</dd>
+          <dd>
+            <span id="orbit-key">Strg</span> oder Umschalt halten und ziehen. Alternativ Umschalt mit
+            Pfeiltasten oder WASD.
+          </dd>
           <dt>Zoomen</dt>
           <dd>Mausrad, zwei Finger oder + und −</dd>
           <dt>Verschieben</dt>
-          <dd>Umschalt und Ziehen, rechte Maustaste oder zwei Finger</dd>
+          <dd>Mit der Maus oder einem Finger ziehen.</dd>
+          <dt>Fahren</dt>
+          <dd>W / ↑ vorwärts in Blickrichtung, S / ↓ zurück. A / ← nach links, D / → nach rechts.</dd>
+          <dt>Touch</dt>
+          <dd>
+            Mit einem Finger verschieben. Mit zwei Fingern drehen, spreizen oder zum Neigen auf und ab
+            streichen.
+          </dd>
           <dt>Heranholen</dt>
           <dd>Doppelklick auf einen Ort</dd>
           <dt>Zeitreise</dt>
@@ -133,7 +148,7 @@
           id="live"
           tabindex="0"
           title="Doppelklick auf ein Detail zum Heranholen"
-          aria-label="Schloss in 3D. Ziehen oder Pfeiltasten zum Drehen, Mausrad oder zwei Finger zum Zoomen. Doppelklick auf ein Detail zum Heranholen."
+          aria-label="Schloss in 3D. Ziehen, Pfeiltasten oder WASD zum Bewegen. Mit Umschalt ziehen zum Drehen, Mausrad oder zwei Finger zum Zoomen. Doppelklick auf ein Detail zum Heranholen."
         ></canvas>
         <div class="journey-header">
           <form method="dialog">
@@ -150,10 +165,6 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M9 5H3v14h6m6 0h6V5h-6" /></svg>
             Bildvergleich
           </button>
-        </div>
-        <div class="switches" id="technique" role="group" aria-label="3D-Darstellung">
-          <button id="detail-view" aria-pressed="true">Detailmodell</button>
-          <button id="photo-view" aria-pressed="false">Foto-3D</button>
         </div>
         <div id="journey-loading" role="status" hidden></div>
         <div class="journey-bottom">
@@ -187,15 +198,15 @@
               </button>
             </div>
             <div class="time-controls">
-              <button id="earlier" aria-label="Frühere Aufnahme" title="Frühere Aufnahme">
+              <button id="earlier" aria-label="Früherer Bauzustand" title="Früherer Bauzustand">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>
               </button>
               <div class="track">
                 <div id="ticks" aria-hidden="true"></div>
-                <input id="time" type="range" min="0" step="1" aria-label="Aufnahmejahr" />
+                <input id="time" type="range" min="0" step="1" aria-label="Bauzustand" />
                 <div id="stops" aria-hidden="true"></div>
               </div>
-              <button id="later" aria-label="Spätere Aufnahme" title="Spätere Aufnahme">
+              <button id="later" aria-label="Späterer Bauzustand" title="Späterer Bauzustand">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
               </button>
             </div>
