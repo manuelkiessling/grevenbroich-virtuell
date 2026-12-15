@@ -4,7 +4,7 @@ import { bridge, boat, landscape } from './river.ts'
 import { Paper, type Detail } from './paper.ts'
 
 /** One strip and one disk. Bend the two halves around a single vertical crease. */
-function tree(p: Paper, x: number, z: number, r: number, angle: number, shade: string, fold: number) {
+export function tree(p: Paper, x: number, z: number, r: number, angle: number, shade: string, fold: number) {
   const count = [3, 6, 9][p.detail]
   const point = (u: number, v: number, depth = 0): Point => [
     x + r * (u * Math.cos(angle) + depth * Math.sin(angle)),

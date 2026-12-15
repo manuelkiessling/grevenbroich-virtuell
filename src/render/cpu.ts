@@ -73,7 +73,7 @@ export function software(canvas: HTMLCanvasElement): Renderer {
     depth.fill(-Infinity)
     out.fill(0)
     const p = new Float64Array(9)
-    const choices = variations(batch.vertices)
+    const choices = batch.unique ? [batch.vertices] : variations(batch.vertices)
 
     const control = batch.vertices
     // Only two orientations occur. Translation and paper colour live on the instances.

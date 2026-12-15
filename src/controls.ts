@@ -25,11 +25,12 @@ export function controls(el: HTMLCanvasElement, camera: Camera, draw: () => void
     cancelAnimationFrame(tween)
     const initial = { ...camera }
     camera.single = dest.single
+    camera.place = dest.place
     el.dispatchEvent(new CustomEvent('view', { detail: view }))
     const start = performance.now()
     const delta = dest.yaw - camera.yaw
     const turn = Math.atan2(Math.sin(delta), Math.cos(delta))
-    const instant = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const instant = initial.place !== dest.place || matchMedia('(prefers-reduced-motion: reduce)').matches
     function step(time: number) {
       const f = instant ? 1 : clamp((time - start) / 520, 0, 1),
         t = f * f * (3 - 2 * f)
@@ -103,7 +104,7 @@ export function controls(el: HTMLCanvasElement, camera: Camera, draw: () => void
     in: () => zoom(1.32),
     out: () => zoom(1 / 1.32),
     home: () => {
-      go('Papierstadt')
+      go(camera.place?.title ?? 'Papierstadt')
     },
     world: () => go('Alle 1.000 Platten'),
     up: () => rotate(0, 0.15),

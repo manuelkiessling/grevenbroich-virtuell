@@ -1,12 +1,22 @@
 # Grevenbroich virtuell
 
-Ein drehbares Modell aus Papier. In der Studie **An der Erft** stehen ein Haus,
-sechs Bäume und eine kleine Brücke. Unterhalb der Brücke liegt ein gefaltetes Boot.
-Die **Papierstadt** setzt 1.000 Varianten dieser Szene zu einer Testwelt zusammen.
+Am **Alten Schloss am Grevenbroicher Schlossplatz** beginnt die erste Zeitreise.
+Das Papiermodell basiert auf amtlichen Gebäudegrundrissen, Höhen und Fotografien.
 
-Die Motive sind frei gestaltet. Die Anordnung dient der Leistungsmessung. Sie trifft
-keine Aussage über die tatsächliche Lage von Gebäuden oder über frühere Zustände
-Grevenbroichs.
+1. Drehe die Papierplatte oder wähle den Schlosshof und den Südwestgiebel unten links.
+2. **In die Realität** öffnet eine räumliche Ansicht mit einer eigenen Perspektivkamera.
+   Der Regler schaltet zwischen 19 belegten Zeitpunkten von 1909 bis 2025 um.
+   Die Kamera bleibt beim Wechsel an ihrem Platz.
+3. **3D-Aufnahme** bzw. **Rekonstruktion** öffnet die Quellen zum gewählten Jahr.
+   Nur für 2025 liegt ein vermessenes, texturiertes 3D-Mesh vor.
+   Die älteren Ansichten kombinieren zwei vereinfachte Bauzustände mit Fotos
+   und Luftbildern unterschiedlicher Jahre.
+4. **Bildvergleich** zeigt den Giebel 1909 und 2008 und vier Luftbilder zwischen
+   1954 und 2025. Unter **Luftbilder → Papiermodell** lässt sich die nach Norden
+   ausgerichtete Platte auf das Luftbild legen.
+
+Die **Papierstadt** bleibt eine frei gestaltete Testwelt aus 1.000 Varianten der
+Studie **An der Erft**. Über **Zum Schloss** geht es zum real verorteten Schauplatz.
 
 ## Lokal starten
 
@@ -24,14 +34,28 @@ npm run dev
 | Drehen und neigen | Ziehen mit einem Finger, Maus oder Pfeiltasten |
 | Zoomen | Mausrad, zwei Finger oder Plus und Minus |
 | Verschieben | Rechte Maustaste, Umschalt und Ziehen oder zwei Finger |
-| Zur Papierstadt zurückkehren | Haussymbol oder 0 |
+| Startansicht des jeweiligen Modus | Haussymbol oder 0 |
+| Zeitreise oder Bildvergleich verlassen | Zurück oder Escape |
 | Einzelstudie und Nahansichten | Auswahl unten links |
 | Aktiven Renderer, sichtbare Platten, Detailstufe und Auflösung prüfen | Info-Symbol |
+
+## Backend und Veröffentlichung
+
+```sh
+npm run build
+npm start
+```
+
+Der Server hört standardmäßig auf `127.0.0.1:4173`. `HOST` und `PORT` sind
+konfigurierbar. Die Vorschau unter `npm run dev` nutzt dieselbe Katalog-API.
+Der Build exportiert dieselben JSON-Dokumente nach `dist/api/v1/` für statisches
+Hosting. [Backend und Datenpflege](docs/backend.md) beschreibt den Vertrag,
+[Quellen und Rekonstruktion](docs/schloss.md) erklärt Herkunft und Grenzen der Daten.
 
 ## Entwicklung
 
 - `npm run check` prüft Typen, Geometrie, Projektion, Weltaufteilung und Datenmodell.
-- `npm run bake` berechnet nach Änderungen am Modell die drei Detailstufen und Lichtatlanten. Danach die Vorschau neu laden.
+- `npm run bake` berechnet nach Änderungen am Modell die Lichtatlanten für die drei Stufen der Testwelt und die separate Schlossplatte. Danach die Vorschau neu laden.
 - `npm run build` erzeugt eine statische Seite in `dist/` und prüft die Budgets.
 - `npm run preview` startet die gebaute Fassung.
 - `npm run profile` vergleicht sechs Kamerafahrten bei fester Auflösung und prüft die Schatten.

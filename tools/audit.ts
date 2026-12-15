@@ -1,27 +1,48 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { strict as assert } from 'node:assert'
+import { application } from '../server/http.ts'
 import { STRIDE } from '../src/render/format.ts'
-import { study } from '../src/world/plate.ts'
+import { study, schloss } from '../src/world/plate.ts'
 
 const raw = (file: string) => readFileSync('dist/' + file)
 const size = (file: string) => statSync('dist/' + file).size
 const assets = readdirSync('dist/assets').map((s) => 'assets/' + s)
-const shell = ['index.html', 'haus.svg', ...assets]
+const all = ['index.html', 'haus.svg', ...assets]
+const shell = all.filter((s) => !s.startsWith('assets/journey-'))
+let lazyScripts = 0
 let scripts = 0
-for (const f of shell.filter((f) => !f.endsWith('woff2'))) {
-  const text = raw(f).toString()
+for (const f of all.filter((f) => !f.endsWith('woff2'))) {
+  // Source links are user-initiated navigation. No external subresources.
+  const text =
+    f === 'index.html'
+      ? raw(f)
+          .toString()
+          .replace(/<a\s[^>]*>/gi, '')
+      : raw(f).toString()
   assert.doesNotMatch(text, /(?:src=|href=|url\(|fetch\()["']?(?:https?:)?\/\//i, 'Externer Bezug in ' + f)
-  if (f.endsWith('.js')) scripts += gzipSync(raw(f)).length
+  if (f.endsWith('.js')) {
+    if (shell.includes(f)) scripts += gzipSync(raw(f)).length
+    else lazyScripts += gzipSync(raw(f)).length
+  }
 }
 assert.ok(scripts <= 18000, 'JavaScript-Budget überschritten')
-for (const d of [0, 1, 2]) {
-  const base = 'generated/' + study.id + '-' + d
+assert.ok(lazyScripts <= 10500, 'JavaScript-Budget der 3D-Zeitreise überschritten')
+console.log('JavaScript gzip', scripts, 'Byte beim Start,', lazyScripts, 'Byte bei Zeitreise')
+const budgets = [
+  { id: study.id, d: 0, limit: 210, kib: 180 },
+  { id: study.id, d: 1, limit: 345, kib: 300 },
+  { id: study.id, d: 2, limit: 430, kib: 550 },
+  { id: schloss.id, d: 2, limit: 1200, kib: 650 },
+]
+for (const { id, d, limit, kib } of budgets) {
+  const base = 'generated/' + id + '-' + d
   const mesh = size(base + '.bin')
   const texture = raw(base + '.png')
   const bytes = shell.reduce((sum, f) => sum + size(f), 0) + mesh + texture.length
   const triangles = mesh / (STRIDE * 4 * 3)
   console.log(
+    id,
     'Stufe',
     d + 1,
     triangles,
@@ -29,7 +50,28 @@ for (const d of [0, 1, 2]) {
     Math.round(bytes / 1024),
     'KiB inkl. Oberfläche und Schriften',
   )
-  assert.ok(Number.isInteger(triangles) && triangles <= [210, 345, 430][d])
+  assert.ok(Number.isInteger(triangles) && triangles <= limit)
   assert.ok(texture.readUInt32BE(16) <= 2048 && texture.readUInt32BE(20) <= 2048)
-  assert.ok(bytes <= [180, 300, 550][d] * 1024, 'Transferbudget der Stufe ' + (d + 1) + ' überschritten')
+  assert.ok(bytes <= kib * 1024, 'Transferbudget der Stufe ' + (d + 1) + ' überschritten')
+}
+
+const photographs = readdirSync('dist/schloss')
+  .filter((n) => n.includes('.'))
+  .reduce((n, f) => n + size('schloss/' + f), 0)
+console.log('Fotos separat', Math.round(photographs / 1024), 'KiB')
+assert.ok(photographs <= 1200 * 1024, 'Budget der Schlossfotos überschritten')
+
+for (const [dir, budget] of [
+  ['mesh', 1050],
+  ['epochen', 3000],
+] as const) {
+  const folder = 'schloss/' + dir + '/'
+  const bytes = readdirSync('dist/' + folder).reduce((n, f) => n + size(folder + f), 0)
+  assert.ok(bytes < budget * 1024, 'Transferbudget ' + dir + ' überschritten')
+  console.log(dir, Math.ceil(bytes / 1024), 'KiB auf Abruf')
+}
+
+// The HTTP backend and the static export expose the same representation.
+for (const [path, body] of application('dist')) {
+  assert.equal(raw(path).toString(), body, 'API-Export weicht ab: ' + path)
 }

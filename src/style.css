@@ -254,7 +254,7 @@ dialog {
 dialog::backdrop {
   background: #1c342e45;
 }
-dialog button {
+dialog form button {
   position: absolute;
   right: 13px;
   top: 14px;

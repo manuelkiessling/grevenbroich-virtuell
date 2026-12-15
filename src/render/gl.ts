@@ -6,6 +6,7 @@ import { grain, GRAIN } from './grain.ts'
 const vertex = `#version 300 es
 layout(location=0) in vec3 position;
 layout(location=1) in vec2 lm;
+layout(location=2) in vec3 base;
 uniform highp sampler2D tint;
 layout(location=3) in vec2 grain;
 layout(location=4) in vec4 tile;
@@ -16,7 +17,7 @@ void main(){
   vec4 p = vec4(position,1.);
   p.xz=p.xz*tile.z+tile.xy;
   gl_Position = vec4(dot(p,u),dot(p,v),dot(p,w),1.);
-  uv=lm; dye=texelFetch(tint,ivec2(gl_VertexID,int(tile.w)),0).rgb; paper=grain;
+  uv=lm; dye=tile.w<0. ? base : texelFetch(tint,ivec2(gl_VertexID,int(tile.w)),0).rgb; paper=grain;
 }`
 const fragment = `#version 300 es
 precision highp float;
@@ -71,10 +72,6 @@ export function webgl(canvas: HTMLCanvasElement, force = false): Renderer {
   gl.bindBuffer(gl.ARRAY_BUFFER, vbo)
   let offset = 0
   for (const [i, n] of [3, 2, 3, 2].entries()) {
-    if (i === 2) {
-      offset += n * 4
-      continue
-    }
     gl.vertexAttribPointer(i, n, gl.FLOAT, false, STRIDE * 4, offset)
     gl.enableVertexAttribArray(i)
     offset += n * 4
@@ -109,12 +106,13 @@ export function webgl(canvas: HTMLCanvasElement, force = false): Renderer {
     render(batch, frame, width, height) {
       if (batch !== active) {
         gl.bindBuffer(gl.ARRAY_BUFFER, vbo)
-        const options = variations(batch.vertices)
+        const options = batch.unique ? [] : variations(batch.vertices)
         gl.bufferData(gl.ARRAY_BUFFER, batch.vertices, gl.STATIC_DRAW)
         // Each row contains the vertex colours of one variant. Shared geometry
         // and a per-instance palette index keep both passes to one draw each.
-        const vertices = batch.vertices.length / STRIDE
-        const packed = new Uint8Array(vertices * options.length * 4)
+        const vertices = batch.unique ? 1 : batch.vertices.length / STRIDE
+        const rows = Math.max(1, options.length)
+        const packed = new Uint8Array(vertices * rows * 4)
         let j = 0
         for (const v of options)
           for (let i = 5; i < v.length; i += STRIDE) {
@@ -124,17 +122,7 @@ export function webgl(canvas: HTMLCanvasElement, force = false): Renderer {
             packed[j++] = 255
           }
         gl.activeTexture(gl.TEXTURE2)
-        gl.texImage2D(
-          gl.TEXTURE_2D,
-          0,
-          gl.RGBA8,
-          vertices,
-          options.length,
-          0,
-          gl.RGBA,
-          gl.UNSIGNED_BYTE,
-          packed,
-        )
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, vertices, rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, packed)
         gl.activeTexture(gl.TEXTURE0)
         gl.bindBuffer(gl.ARRAY_BUFFER, instances)
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, batch.light)
@@ -162,7 +150,7 @@ export function webgl(canvas: HTMLCanvasElement, force = false): Renderer {
         offsets[k++] = t.x
         offsets[k++] = t.z
         offsets[k++] = t.turn
-        offsets[k++] = t.palette
+        offsets[k++] = batch.unique ? -1 : t.palette
       }
       gl.bufferData(gl.ARRAY_BUFFER, offsets, gl.DYNAMIC_DRAW, 0, k)
       gl.disable(gl.BLEND)

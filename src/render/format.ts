@@ -2,6 +2,7 @@ import type { Tile } from '../world/grid.ts'
 /** Interleaved mesh with the last six vertices reserved for the floor. Vertex = xyz, lightmap uv, paper rgb, grain uv. */
 export const STRIDE = 10
 export interface Batch {
+  unique?: boolean
   vertices: Float32Array
   light: HTMLImageElement
   detail: number

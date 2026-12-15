@@ -1,7 +1,9 @@
 import { clamp, cross, dot, minus, type Point } from '../math.ts'
-import { centre, stepX, stepZ } from '../world/grid.ts'
+import { schloss, schlossMap, toModel, type Place } from '../world/plate.ts'
+import { centre, stepX, stepZ, reference } from '../world/grid.ts'
 import type { Frame } from './format.ts'
 export interface Camera {
+  place?: Place
   single?: boolean
   yaw: number
   elevation: number
@@ -18,6 +20,30 @@ export const home = (): Camera => ({
 })
 
 export const views: Record<string, () => Camera> = {
+  [schloss.title]: () => ({
+    ...home(),
+    place: schloss,
+    yaw: -0.43,
+    elevation: 0.52,
+    zoom: 1.04,
+    origin: [0, 0.56, 0],
+  }),
+  Südwestgiebel: () => ({
+    ...home(),
+    place: schloss,
+    yaw: -0.58,
+    elevation: 0.14,
+    zoom: 2.86,
+    origin: [-2.08, 1.22, 2.1],
+  }),
+  Schlosshof: () => ({
+    ...home(),
+    place: schloss,
+    yaw: -2.89,
+    elevation: 0.55,
+    zoom: 1.56,
+    origin: [-0.1, 1.1, -0.03],
+  }),
   Papierstadt: () => ({ ...home(), single: false, zoom: 0.33, elevation: 0.64 }),
   'Alle 1.000 Platten': () => ({
     ...home(),
@@ -58,6 +84,21 @@ export function frame(camera: Camera, width: number, height: number): Frame {
   const pixels = zoom * Math.min(width / 13.6, height / 9.48)
   return { right, eye, up: cross(eye, right), origin, pixels, tiles: [] }
 }
+// Project the real plate onto the exact pixel grid of the orthophotos.
+// No camera offsets or manual alignment to individual years.
+export function schlossPlan(): Frame {
+  const [west, south, east, north] = schlossMap.bounds
+  const [x, y, z] = toModel(schloss, (west + east) / 2, (south + north) / 2, schloss.unitsPerMetre)
+  return {
+    right: [1, 0, 0],
+    up: [0, 0, -1],
+    eye: [0, 1, 0],
+    origin: [x, y, z],
+    pixels: schlossMap.width / ((east - west) * schloss.unitsPerMetre),
+    tiles: [reference],
+  }
+}
+
 export function move(camera: Camera, dx: number, dy: number, w: number, h: number) {
   const { pixels, right, up } = frame(camera, w, h)
   const [x, y, z] = camera.origin

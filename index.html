@@ -9,7 +9,7 @@
       content="default-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <meta name="google" content="notranslate" />
-    <title>Grevenbroich virtuell · An der Erft</title>
+    <title>Grevenbroich virtuell · Altes Schloss</title>
     <link rel="icon" href="./haus.svg" type="image/svg+xml" />
     <script type="module" src="/src/main.ts"></script>
   </head>
@@ -18,9 +18,9 @@
       <canvas
         id="model"
         tabindex="0"
-        aria-label="Drehbares Papiermodell mit Haus, Brücke und Papierboot. Pfeiltasten zum Drehen, Plus und Minus zum Zoomen."
+        aria-label="Drehbares Papiermodell des Alten Schlosses. Pfeiltasten zum Drehen, Plus und Minus zum Zoomen."
       ></canvas>
-      <p id="status" role="status">Die Papierstadt wird aufgebaut …</p>
+      <p id="status" role="status">Das Papiermodell wird aufgebaut …</p>
       <header>
         <div id="logo">
           <img src="./haus.svg" alt="" />
@@ -35,7 +35,7 @@
               <rect x="14" y="14" width="7" height="7" rx="1" />
             </svg>
           </button>
-          <button id="info" aria-label="Über die Studie und Bedienung" title="Über die Studie und Bedienung">
+          <button id="info" aria-label="Ort und Bedienung" title="Ort und Bedienung">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="12" cy="12" r="9" />
               <path d="M12 16v-5m0-3v-.2" />
@@ -47,14 +47,29 @@
         </div>
       </header>
       <footer>
-        <label id="spot">
-          <span class="view">
-            <span class="eyebrow">Testwelt · 1.000 Platten</span>
-            <span id="choice">Papierstadt</span>
-          </span>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 14 5-5 5 5" /></svg>
-          <select aria-label="Blickwinkel auswählen"></select>
-        </label>
+        <div class="location">
+          <label id="spot">
+            <span class="view">
+              <span class="eyebrow">Stadtmitte · Schlossplatz</span>
+              <span id="choice">Altes Schloss</span>
+            </span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 14 5-5 5 5" /></svg>
+            <select aria-label="Blickwinkel auswählen"></select>
+          </label>
+          <button id="return-place" class="pill" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 20V4h3v3h3V4h3v3h3V4h3v16H3Zm5 0v-4a2.5 2.5 0 0 1 5 0v4" />
+            </svg>
+            <span>Zum Schloss</span>
+          </button>
+          <button id="jump" class="pill">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z" />
+              <circle cx="12" cy="12.5" r="4.3" />
+            </svg>
+            In die Realität
+          </button>
+        </div>
         <nav aria-label="Kamera">
           <button data-action="left" title="Nach links drehen" aria-label="Nach links drehen">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -81,15 +96,16 @@
           </button>
         </nav>
       </footer>
-      <dialog aria-labelledby="about">
+      <dialog id="help" aria-labelledby="about">
         <form method="dialog">
           <button aria-label="Schließen" title="Schließen">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6" /></svg>
           </button>
         </form>
-        <span class="eyebrow">Testwelt · 1.000 Platten</span>
-        <h2 id="about">An der Erft</h2>
+        <span class="eyebrow">Stadtmitte · Schlossplatz</span>
+        <h2 id="about">Altes Schloss</h2>
         <p id="origin"></p>
+        <button class="credits">Geodaten und Bildquellen</button>
         <dl>
           <dt>Drehen &amp; neigen</dt>
           <dd>Ziehen oder Pfeiltasten</dd>
@@ -105,6 +121,141 @@
           <dd>Haussymbol oder Taste 0</dd>
         </dl>
         <p id="metrics"></p>
+      </dialog>
+      <dialog id="journey" aria-labelledby="landmark">
+        <div id="horizon"></div>
+        <canvas
+          id="live"
+          tabindex="0"
+          aria-label="Schloss in 3D. Ziehen oder Pfeiltasten zum Drehen, Mausrad oder zwei Finger zum Zoomen."
+        ></canvas>
+        <div class="journey-header">
+          <form method="dialog">
+            <button class="lens" id="exit" autofocus aria-label="Zurück zum Papiermodell">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5-7 7 7 7M3 12h18" /></svg>
+              <span>Papiermodell</span>
+            </button>
+          </form>
+          <div class="landmark">
+            <span>Grevenbroich</span>
+            <h2 id="landmark">Altes Schloss</h2>
+          </div>
+          <button id="compare-photos" class="lens" title="Historische Fotos mit dem Bildteiler vergleichen">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M9 5H3v14h6m6 0h6V5h-6" /></svg>
+            Bildvergleich
+          </button>
+        </div>
+        <div id="journey-loading" role="status" hidden></div>
+        <div class="journey-bottom">
+          <div class="tour-tools">
+            <div class="switches">
+              <button data-pose="south" title="Südwestgiebel">Giebel</button>
+              <button data-pose="court">Hof</button>
+              <button data-pose="above">Von oben</button>
+            </div>
+            <div class="switches">
+              <button id="near" title="Heranzoomen" aria-label="Heranzoomen">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg>
+              </button>
+              <button id="far" title="Herauszoomen" aria-label="Herauszoomen">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg>
+              </button>
+              <button id="orbit-reset" title="Blick zurücksetzen" aria-label="Blick zurücksetzen">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6" /></svg>
+              </button>
+            </div>
+          </div>
+          <div class="timebar">
+            <div class="date-block">
+              <output id="date" for="time"></output>
+              <button id="evidence" aria-label="Aufnahme und Quellen">
+                <span id="quality"></span>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 16v-5m0-3v-.2" />
+                </svg>
+              </button>
+            </div>
+            <div class="time-controls">
+              <button id="earlier" aria-label="Frühere Aufnahme" title="Frühere Aufnahme">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>
+              </button>
+              <div class="track">
+                <div id="ticks" aria-hidden="true"></div>
+                <input id="time" type="range" min="0" step="1" aria-label="Aufnahmejahr" />
+                <div id="stops" aria-hidden="true"></div>
+              </div>
+              <button id="later" aria-label="Spätere Aufnahme" title="Spätere Aufnahme">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+              </button>
+            </div>
+            <p id="provenance"></p>
+          </div>
+        </div>
+      </dialog>
+      <dialog id="reality" aria-labelledby="place">
+        <form method="dialog">
+          <button id="back" class="pill" autofocus>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5-7 7 7 7M3 12h18" /></svg>
+            Zur 3D-Ansicht
+          </button>
+        </form>
+        <div class="heading">
+          <span class="eyebrow">Schlossplatz · Zeitreise</span>
+          <h2 id="place">Altes Schloss</h2>
+        </div>
+        <div class="modes" role="group" aria-label="Fotoperspektive">
+          <button id="ground">Südwestgiebel</button>
+          <button id="air">Luftbilder</button>
+        </div>
+        <div class="lightbox">
+          <div class="photos">
+            <img id="recent" alt="" />
+            <div class="slice">
+              <img id="early" alt="" /><canvas
+                id="paper"
+                hidden
+                aria-label="Papiermodell über dem Luftbild von 2025"
+              ></canvas>
+            </div>
+            <span class="year past"></span><span class="year present"></span>
+            <div class="divider" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="m8 7-5 5 5 5m8-10 5 5-5 5" /></svg>
+            </div>
+            <input type="range" min="0" max="100" step="1" value="50" aria-label="Bildteiler" />
+          </div>
+          <p id="photo-status" role="status" hidden></p>
+        </div>
+        <div class="timeline">
+          <p id="story"></p>
+          <div id="years" role="group" aria-label="Einzelaufnahme"></div>
+          <div class="comparisons">
+            <button id="compare" class="pill">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M9 5H3v14h6m6 0h6V5h-6" /></svg>
+              Vergleichen
+            </button>
+            <button
+              id="overlay"
+              class="pill"
+              hidden
+              title="Papiermodell mit dem Luftbild von 2025 vergleichen"
+            >
+              Papiermodell
+            </button>
+          </div>
+          <p id="hint">Ziehe die Trennlinie oder wähle ein Jahr.</p>
+          <button class="credits">Geodaten und Bildquellen</button>
+        </div>
+      </dialog>
+      <dialog id="sources" aria-labelledby="sources-title">
+        <form method="dialog">
+          <button aria-label="Schließen" title="Schließen">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6" /></svg>
+          </button>
+        </form>
+        <span class="eyebrow">Altes Schloss</span>
+        <h2 id="sources-title">Geodaten und Bilder</h2>
+        <div id="records"></div>
       </dialog>
     </main>
   </body>

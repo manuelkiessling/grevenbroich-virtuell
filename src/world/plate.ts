@@ -14,6 +14,7 @@ export interface Place {
   period?: Period
   /** Optional projected E/N anchor in ETRS89 / UTM 32N (metres). */
   anchor?: [number, number]
+  unitsPerMetre?: number
   /** Artist's layout, in model units. X east, Y up, Z south. */
   offset: [number, number, number]
 }
@@ -38,3 +39,24 @@ export const study: Place = {
     note: 'Haus, Brücke und Ufer sind frei gestaltet. Die Szene zeigt keinen bestimmten Ort und keinen historischen Zustand.',
   },
 }
+
+export const schlossMap = {
+  bounds: [331044, 5662104, 331194, 5662224],
+  width: 1100,
+  height: 880,
+} as const
+
+export const schloss = {
+  id: 'altes-schloss',
+  title: 'Altes Schloss',
+  anchor: [331117, 5662166],
+  unitsPerMetre: 1 / 8,
+  offset: [0, 0, 0],
+  origin: {
+    kind: 'source',
+    url: 'https://www.opengeodata.nrw.de/produkte/geobasis/3dg/lod2_gml/lod2_gml/LoD2_32_331_5662_1_NW.gml',
+    asOf: '2026-05-26',
+    locator: 'LoD2 32 331 5662 · DENW32AL0000rrif, DENW32AL0000rrid, DENW32AL0000rrig, DENW32AL0000rriB',
+    license: 'Geobasis NRW · dl-de/zero-2-0',
+  },
+} satisfies Place
