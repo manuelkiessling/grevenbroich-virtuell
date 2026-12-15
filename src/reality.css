@@ -24,9 +24,6 @@
   background: #356859;
   color: var(--paper);
 }
-:is(#jump, #return-place) {
-  height: 52px;
-}
 #reality {
   border: none;
   width: 100%;
@@ -250,12 +247,6 @@
     font-size: 9px;
     letter-spacing: 0.07em;
   }
-  :is(#jump, #return-place) {
-    padding: 0 12px;
-    font-size: 14px;
-    gap: 6px;
-    height: 46px;
-  }
   nav button {
     width: 42px;
   }
@@ -353,13 +344,6 @@
   #choice {
     font-size: 17px;
   }
-  :is(#jump, #return-place) {
-    font-size: 13px;
-    padding: 0 10px;
-  }
-  #jump svg {
-    width: 16px;
-  }
 }
 @media (max-height: 600px) and (orientation: landscape) {
   #reality[open] {
@@ -388,9 +372,6 @@
     min-height: 38px;
     height: 38px;
   }
-  :is(#jump, #return-place) {
-    height: 41px;
-  }
   #back {
     font-size: 14px;
   }
@@ -399,18 +380,5 @@
   nav button {
     width: 34px;
     min-width: 31px;
-  }
-  :is(#jump, #return-place) {
-    font-size: 0;
-    gap: 0;
-  }
-}
-
-@media (max-width: 380px), (max-width: 620px) and (max-height: 500px) {
-  #return-place span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
   }
 }

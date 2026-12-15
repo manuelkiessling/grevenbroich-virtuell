@@ -1,119 +1,97 @@
-# Von einer Papierplatte zur Stadt
+# Architektur
 
-## Modell und Quellen
+## Papierstadt
 
-Die ursprüngliche [Einzelstudie](https://github.com/manuelkiessling/grevenbroich-virtuell/commit/c2055e0cf2dfda8c12a086e7043cdd987ea0eb0b)
-ist der gestalterische Bezugspunkt. Ein Baum besteht aus einem Rechteck und einer
-einmal gefalteten Scheibe. Licht, Fasern und feine Knicke erzeugen den übrigen
-Materialeindruck. Die Knicke in `tools/creases.ts` haben 51 % der ersten Breite und
-60 % der ersten Kontraststärke. Sie brauchen keine weitere Geometrie.
+Der [Import der Innenstadt](innenstadt.md) trennt die Aufbereitung der Geodaten
+vom Betrieb im Browser. Das Gelände wird auf eine gemeinsame Ebene gelegt.
+Im Modell zeigt X nach Osten, Y nach oben und Z nach Süden. Der Ursprung liegt
+am Alten Schloss. Für Koordinaten in EPSG:25832 gilt
+`x = (E − 331117) / 8` und `z = (5662166 − N) / 8`.
+In der perspektivischen Nahansicht ist die Einheit ein Meter.
 
-`src/world/plate.ts` trennt Studien und Quellenbelege. Der Typ für belegte Angaben
-enthält URL, Lizenz, Stand und Fundstelle. Für künftige Importe sollen Rohdaten
-und Prüfungen wie bei [Grevenbroich in Zahlen](https://github.com/manuelkiessling/interaktive-zahlen-grevenbroich)
-und [Haushalt Grevenbroich](https://github.com/manuelkiessling/haushalt-grevenbroich)
-nachvollziehbar bleiben.
+`tools/import-city.py` trianguliert Wand- und Dachumringe in ihrer jeweiligen
+Ebene. Konvexe Vierecke bleiben bis zum Entpacken erhalten. Die Grundflächen
+liefern Kontakt- und die erhöhten Flächen gerichtete Schlagschatten. Fenster
+liegen auf einem gemeinsamen Druckbogen. Beim Schloss erstellt `tools/bake.ts`
+stattdessen einen eigenen Lichtatlas. Die feinen Knicke verändern dort die
+Helligkeit im Atlas. Sie benötigen keine zusätzlichen Dreiecke.
 
-Ein reales Objekt kann über einen Anker in ETRS89 / UTM 32N auf die zugehörige
-Platte abgebildet werden. Ost entspricht +X, Nord entspricht −Z, Höhe entspricht +Y.
-Der Platz der Platte im Modell ist eine eigene Verschiebung. Dadurch bleiben
-geografische Abstände für Auswertungen erhalten, wenn die Platten näher
-zusammenrücken. Zeitintervalle beginnen einschließlich und enden ausschließlich.
-Die jetzige Studie hat weder einen geografischen Anker noch eine Datierung.
+### Binärformat
 
-## Bau und Laufzeit
+`src/render/city.ts` entpackt das Stadtmodell einmalig in denselben
+Vertexaufbau, den auch das Papierschloss nutzt. Die Datei enthält nach
+gzip-Dekompression die folgenden Daten. Alle Zahlen sind Little Endian.
 
-1. **Schneiden.** `src/model/` beschreibt ebene Papierflächen. Der Build extrudiert
-   nur die Teile, deren Dicke im Bild wichtig ist. Jede Fläche erhält einen Platz
-   mit Rand im Lichtatlas. Die beiden letzten Dreiecke sind der Schattenempfänger.
-2. **Beleuchten.** `tools/light.ts` projiziert die Flächen aus mehreren Richtungen
-   des Himmels und einer großen Lichtquelle. Aus den Tiefenbildern entsteht mit
-   dem Faltenrelief eine Graustufentextur pro Stufe. Die Fasern haben eigene
-   Koordinaten und bleiben beim Drehen am Papier. Das Licht ist statisch und fest
-   mit der Platte verbunden. Nachbarplatten werfen keine Schatten aufeinander.
-3. **Anordnen.** `src/world/grid.ts` setzt 32 × 32 Plätze abzüglich sechs Plätzen
-   an jeder Ecke. Jede der 1.000 Instanzen enthält Position, Ausrichtung und eine
-   von acht Farbpaletten. Die beiden Ausrichtungen und die Paletten ergeben 16
-   Kombinationen. Ein fester Startwert macht die Verteilung reproduzierbar.
-4. **Auswählen.** Die orthografische Kamera bildet weit entfernte Objekte gleich
-   groß ab. Deshalb entscheidet die projizierte Größe über die Detailstufe der
-   gleich großen Platten. Unterschiedliche Schwellen beim Ein- und Auszoomen
-   vermeiden Flackern. Platten außerhalb des Bilds einschließlich Schattenrand
-   entfallen. Die nächste Stufe ersetzt die alte erst nach dem Laden.
-5. **Zeichnen.** WebGL 2 nutzt einen gemeinsamen Geometriepuffer, eine Farbtabelle
-   und je einen instanzierten Zeichenaufruf für das Modell und die Schatten.
-   Treffen mehrere Schatten auf dieselbe Tischfläche, gewinnt der stärkste.
-   Die Schatten schreiben nicht in den Tiefenpuffer. Sonst wechseln sich nahezu
-   identische Tiefenwerte ab und bilden Streifen.
-6. **Ruhen.** Nur Eingaben, geladene Daten und Änderungen des Fensters lösen Bilder
-   aus. Während einer Kamerafahrt passt die Anwendung die Puffergröße an.
-   175 ms nach der letzten Eingabe folgt ein scharfes Bild mit bis zu 3,1 Millionen
-   Pixeln. Danach läuft keine Zeichenschleife.
+| Ebene | Inhalt |
+| --- | --- |
+| Kopf | Kennung `GVP1`, Anzahl der Gebäudeobjekte, Bäume und Blöcke als je ein Uint32 |
+| Block | Grenzen X und Z als vier Int16, Kennzeichnung für kleine Objekte und Länge der Nutzdaten in Bytes als zwei Uint32 |
+| Fläche | Anzahl der Ecken (3 oder 4) und RGB als vier Bytes |
+| Ecke | X, Y, Z in Schritten von 1/32 Meter als Int16, anschließend zwei Bytes für den Druckbogen |
 
-### CPU-Pfad
+Die Zuordnung erfolgt in 80-Meter-Zellen. Jeder Block speichert die tatsächliche
+Ausdehnung seiner Flächen, auch wenn sie in benachbarte Zellen reichen.
+`ranges` projiziert die Umrisse samt Höhenreserve von 64 Metern auf beide
+Bildachsen. Es verwirft Gruppen außerhalb des Bildes und fasst benachbarte
+Zeichenbereiche zusammen. Gebäude unter 26 Quadratmetern Grundfläche bleiben
+bei weniger als sechs Renderpixeln pro Papiereinheit ausgeblendet.
 
-Auf Geräten ohne WebGL 2 und bei erkanntem SwiftShader, llvmpipe oder softpipe
-zeichnet die Anwendung selbst in ein Canvas. `?renderer=cpu` und `?renderer=gl`
-erlauben einen gezielten Vergleich. Die Messwerte unter dem Info-Symbol geben
-Auskunft über den tatsächlich genutzten Pfad.
+### Darstellung
 
-Der CPU-Renderer projiziert die Eckpunkte einmal pro Ausrichtung. Pro Bildzeile
-berechnet er den vom Dreieck bedeckten Abschnitt und führt Texturkoordinaten und
-Tiefe schrittweise fort. Bei Bewegung in der Fernansicht mit mindestens 140
-Platten und weniger als fünf Pixeln pro Modelleinheit berechnet er zwei
-höher aufgelöste Farb- und Tiefenbilder. Jede Instanz erhält ihre Palette und
-ihren Tiefenversatz. Bei reiner Verschiebung bleiben diese Bilder gültig. Eine
-Änderung von Winkel oder Maßstab löst die Neuberechnung aus. Im Stand kommt immer
-die direkte Dreiecksberechnung zum Einsatz.
+`stage` wählt WebGL 2 oder den eigenen CPU-Rasterisierer. Beide zeichnen Schloss,
+Stadt, Boden und Kanten in einen gemeinsamen Tiefenpuffer. Der Schatten unter
+der Stadt wird zuletzt gezeichnet. Beide Renderer verwenden dieselben
+Zuschnitte, Texturen und Papierfasern. Bei gängigen Software-GL-Treibern oder
+zu kleinen Texturlimits übernimmt die CPU. Die URL-Parameter `?renderer=cpu`
+und `?renderer=gl` helfen beim Vergleich der beiden Pfade.
 
-## Wie wir messen
+Während einer Bewegung passt sich die Auflösung in Schritten an die gemessene
+Bildzeit an. 175 Millisekunden nach der letzten Bewegung entsteht ein ruhendes
+Bild mit bis zu 3,1 Millionen Pixeln. Im Stillstand ist keine Animationsschleife
+aktiv. Die senkrechte Projektion für den [Luftbildvergleich](schloss.md)
+verwendet dieselben Daten mit einer separaten Kamera.
 
-Die folgenden Messungen stammen vom 15. Dezember 2026 aus einer Linux-Umgebung
-mit zwei zugewiesenen CPU-Kernen und Chrome 159.0.8154.58. Die Werte hängen vom
-Gerät und der Auslastung ab. Auf dem Testgerät gibt es keine Hardware-GPU.
+## Vom Stadtmodell zum Schloss
 
-`npm run profile` misst den CPU-Pfad bei **640 × 400 Pixeln** mit festen
-Detailstufen. Pro Kamerafahrt werden fünf Bilder zum Aufwärmen und 24 Messbilder
-berechnet. Die Zeit umfasst die Sichtbarkeitsprüfung und den Aufruf des
-Renderers bis einschließlich `putImageData`. Zusammensetzen und Präsentieren
-durch den Browser kommen hinzu.
+`stage` projiziert den Zielpunkt am Dach mit der aktuellen Kamera in CSS-Pixel.
+Außerhalb des Blickfelds ersetzt die Schaltfläche **Zum Schloss** den Marker.
+`crossing` sichert beim Start die freie Kamera und berechnet aus beiden
+Projektionen den gemeinsamen Maßstab in der Fokusebene. Richtung und Neigung
+bleiben gleich. Aus der Ferne zielt die Kamera auf das Ensemble. Für nahe
+Blicke am Schloss übernimmt sie den vorhandenen Drehpunkt.
 
-| Kamerafahrt | Platten im Mittel | Vor Optimierung¹ | Fertige Fassung | 95. Perzentil |
-| --- | ---: | ---: | ---: | ---: |
-| Einzelplatte drehen | 1 | 27,1 ms | 7,7 ms | 14,1 ms |
-| Einzelplatte verschieben | 1 | 28,9 ms | 8,1 ms | 13,4 ms |
-| Papierstadt drehen | 47 | 56,1 ms | 23,8 ms | 27,8 ms |
-| Papierstadt verschieben | 48 | 52,6 ms | 23,5 ms | 29,5 ms |
-| Übersicht drehen | 1.000 | 49,7 ms | 8,6 ms | 26,3 ms |
-| Übersicht verschieben | 1.000 | 48,9 ms | 2,3 ms | 2,7 ms |
+Der Zoom verläuft exponentiell. Die Verschiebung berücksichtigt dabei den
+jeweiligen Maßstab, damit das Ziel auf dem Weg im Bild bleibt. Parallel laden
+Ortskatalog, perspektivischer Renderer und das aktuelle Detailmodell. Der
+erste gezeichnete Schlossblick blendet über die Papieransicht. Die Perspektive
+nimmt dabei über 620 Millisekunden zu. Bei reduzierter Bewegung entfallen
+Fahrt, Überblendung und zeitliche Animation.
 
-¹ Die erste Messung verwendete bereits die korrigierten Schatten, aber noch die
-vollständige Rasterisierung je Instanz. Sie gibt den oberen der beiden mittleren
-Werte an. Die fertige Fassung gibt den Mittelwert dieser beiden Werte an.
-Die Zahlen sind Richtwerte aus einzelnen Durchläufen. Alle sechs Kamerafahrten
-verwenden vor und nach der Optimierung dieselben Modelle und Lichttexturen.
+Beim Schließen fliegt die Kamera zur gesicherten Ausgangsposition zurück.
+Ladefehler und Abbruch führen ebenfalls zurück. Ein verspätet eintreffendes
+Modell kann die Ansicht nach einem Abbruch nicht mehr öffnen.
 
-Die Zwischenstufe mit gemeinsamer Projektion und zeilenweiser Rasterisierung lag
-beim Drehen der Übersicht bei rund 30 ms. Erst die Wiederverwendung von
-Tiefenbildern brachte die Übersicht unter 10 ms im Median.
+## Prüfen
 
-Der Bildvergleich prüft das letzte Bild jeder Kamerafahrt mit und ohne Cache,
-mit unveränderter Auflösung. Der mittlere absolute Unterschied je Farbkanal auf
-hellem Grund lag in der Übersicht bei 2,43 bzw. 2,61 von 255. In den übrigen
-Ansichten war er null. Der Test begrenzt diese Abweichung auf unter vier Stufen
-und vergleicht den Alphakanal des ruhenden Bildes mit dem Ergebnis bei
-umgekehrter Zeichenreihenfolge. Jede Änderung der Schattendeckkraft lässt ihn
-fehlschlagen. Mit `IMAGES=/tmp/papierstadt npm run profile` lassen sich die
-sechs ruhenden Referenzansichten als PNG ausgeben.
+`npm run build` prüft Typen, Tests und die Transferbudgets. Der Einstieg darf
+einschließlich Stadt, Papierschloss, Oberfläche und Schriften maximal 2.550 KiB
+umfassen. Modelle, Fotos und historische Geometrie werden bei Bedarf geladen.
+Der [Ortskatalog](backend.md) ist für den HTTP-Server und den statischen
+Export identisch.
 
-`npm run bench` prüft die gebaute Seite mit einem Fenster von 1.024 × 720
-CSS-Pixeln, danach mit 390 × 844. Die Zeitmessung verwendet 80 Drehschritte
-über `requestAnimationFrame` und verwirft die ersten 16 Intervalle. Die
-Renderauflösung passt sich dabei an. Die ausgegebene Bildrate ist daher nicht
-direkt aus der obigen Tabelle ableitbar. Der Test prüft auch den Wechsel der
-Detailstufe, die Rückkehr zur Startansicht und den Sprung von der Übersicht auf
-eine ausgewählte Platte. Für einen zusätzlichen Zeitvergleich unter erzwungenem
-Software-WebGL kann man `BENCH_GL=1 npm run bench` ausführen.
+`npm run profile` vergleicht auf der CPU bei 640 × 400 Pixeln die Ansichten
+Innenstadt, Marktplatz und Altes Schloss. Es misst jeweils 24 Drehschritte nach
+fünf Aufwärmbildern. Die Referenz zeichnet alle Blöcke derselben Detailstufe.
+Kein Farbkanal darf durch die räumliche Auswahl abweichen.
+
+`npm run bench` prüft die gebaute Seite in Chrome mit CPU und WebGL 2.
+Der Test startet mit gedrehter und gezoomter Stadt und vergleicht nach
+der Rückkehr denselben Bildausschnitt pixelgenau. Er prüft auch den
+Mobilablauf, Abbruch, Ladefehler, Bildvergleich, Jahreswechsel und die
+Umkehr der Animation. Die Messung beim Drehen verwendet 80 Schritte und
+verwirft die ersten 16 Intervalle. Die Auflösung ist adaptiv. Mit
+`BENCH_GL=1 npm run bench` wird die Geschwindigkeit auch bei erzwungenem
+Software-WebGL gemessen.
 
 ## Zeitwechsel in 3D
 
@@ -161,20 +139,3 @@ festen Teile je Bauzustand für die Dauer des Wechsels. Eine andere Kamerapose
 oder Auflösung verwirft beide Bilder. `npm run profile` vergleicht zwölf
 solcher Zwischenbilder pixelgenau mit einer vollständigen Neuberechnung,
 einschließlich Kameraschwenk und Größenänderung.
-
-## Grenzen und nächster Ausbau
-
-Die 1.000 Platten testen Sichtbarkeit, Wiederverwendung und Kameraführung. Der
-Test deckt weder 1.000 verschiedene Stadtausschnitte noch das Nachladen vieler
-unterschiedlicher Lichtatlanten ab. Der nächste aussagekräftige Test sollte
-mehrere geometrisch verschiedene Platten enthalten. Dann bekommen die Platten
-eigene Modellschlüssel und ein gemeinsames Speicherbudget für geladene Daten.
-Die bisherige Studie kann als Referenz für Material, Beleuchtung und Leistung
-erhalten bleiben.
-
-Das [Alte Schloss](schloss.md) ist der erste geografisch verortete Ausschnitt.
-Sein eigener perspektivischer Renderer unterstützt zwei räumliche Detailmodelle,
-historische Fotoprojektionen und das amtliche 3D-Mesh von 2025. Fachliche
-Ebenen wie Unfallstellen sollen eigene Daten mit Quellenbezug und Gültigkeit
-mitbringen. Das Modell bestimmt nur, wo sie erscheinen. Historische Bilder und
-Minispiele können später beim Öffnen eines Orts geladen werden.

@@ -11,11 +11,7 @@ test('Schlossplatz behält Metermaß, Nordrichtung und den amtlichen Anker', () 
   assert.deepEqual(schloss.anchor, [331117, 5662166])
   assert.deepEqual(point([-11, 16]), [0, 0, 0])
   assert.deepEqual(point([-3, 8], 8), [1, 1, -1])
-  for (const name of [schloss.title, 'Südwestgiebel', 'Schlosshof']) {
-    assert.equal(views[name]().place, schloss)
-    assert.equal(views[name]().single, true)
-  }
-  assert.equal(views.Papierstadt().place, undefined)
+  assert.ok(views[schloss.title]().zoom > views.Innenstadt().zoom)
 })
 
 test('Grundriss und First treffen die LoD2-Stützpunkte im Maßstab der Platte', () => {
@@ -53,7 +49,7 @@ test('Das Schloss besteht aus ebenen Zuschnitten mit eigenem Geometriebudget', (
   const data = geometry(atlas)
   assert.ok(data.every(Number.isFinite))
   assert.ok(atlas.height <= 2048)
-  assert.ok(data.length / (3 * STRIDE) + 2 <= 1200)
+  assert.ok(data.length / (3 * STRIDE) <= 1200)
 })
 
 test('Papier und Luftbild teilen exakt dasselbe UTM-Raster', () => {

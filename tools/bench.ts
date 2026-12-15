@@ -22,6 +22,10 @@ async function checkTransition(page: Page) {
       performance.getEntriesByType('resource').some((r) => r.name.includes('/assets/transition-')),
     )
   await still(2025)
+  assert.ok(
+    await live.evaluate((canvas: HTMLCanvasElement) => canvas.width >= canvas.clientWidth),
+    'Auflösung nach der Ankunft',
+  )
   assert.equal(await loaded(), false, 'Die Animation wurde bereits bei reduzierter Bewegung geladen')
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.locator('#earlier').click()
@@ -52,6 +56,7 @@ async function checkTransition(page: Page) {
   await page.locator('#later').click()
   await page.waitForSelector('#live[data-state=morphing]')
   await page.keyboard.press('Escape')
+  await page.waitForSelector('main:not(.crossing) #model[data-ready="still"]')
   await afterPaint(page)
   assert.equal(await live.getAttribute('data-progress'), null)
   assert.equal(await page.locator('#ticks.playing').count(), 0)
@@ -60,22 +65,25 @@ async function checkTransition(page: Page) {
 
 async function checkSchloss(page: Page, requests: Set<string>) {
   const model = page.locator('#model')
-  assert.equal(await model.getAttribute('data-scene'), 'altes-schloss')
-  assert.equal(await model.getAttribute('data-tiles'), '1')
+  assert.equal(await model.getAttribute('data-scene'), 'innenstadt')
   assert.equal(requests.size, 0, 'Fotos zu früh geladen')
-  await page.getByLabel('Blickwinkel auswählen').selectOption({ label: 'Südwestgiebel' })
+  await page.keyboard.press('ArrowLeft')
+  await page.mouse.move(512, 360)
+  await page.mouse.wheel(0, -126)
   await afterPaint(page)
   await waitForModel(page)
   const clip = { x: 150, y: 110, width: 700, height: 490 }
   await afterPaint(page)
-  // Chrome can re-dither the radial CSS gradient by one channel step
-  // when a dialog closes. Use the same solid backdrop for both strict checks.
-  const backdrop = 'main { background: #f6f1e7 !important }'
-  const before = await page.screenshot({
-    style: backdrop,
-    clip,
-    path: process.env.IMAGES ? process.env.IMAGES + '/before.png' : undefined,
-  })
+  // Compare the entire city, including the area underneath the marker.
+  // Check its location and focus separately from CSS shadows and antialiasing.
+  const marker = page.locator('#jump')
+  const position = await marker.boundingBox()
+  const captureCity = (name: string) =>
+    page.screenshot({
+      style: 'main { background: #f6f1e7 !important } main > :not(canvas) { visibility:hidden !important }',
+      path: process.env.IMAGES ? process.env.IMAGES + '/' + name + '.png' : undefined,
+    })
+  const before = await captureCity('before')
   await page.locator('#jump').click()
   await page.waitForSelector('#live[data-year="2025"][data-state="still"]')
   const live = page.locator('#live')
@@ -169,7 +177,7 @@ async function checkSchloss(page: Page, requests: Set<string>) {
   await page.locator('#air').click()
   await photos.waitFor()
   for (const year of ['1954', '1984', '1998', '2025']) {
-    await page.getByRole('button', { name: year }).click()
+    await page.getByRole('button', { name: year, exact: true }).click()
     await photos.waitFor()
     const old = year !== '2025'
     assert.equal(await slider.inputValue(), old ? '100' : '0')
@@ -188,21 +196,15 @@ async function checkSchloss(page: Page, requests: Set<string>) {
   await page.locator('#back').click()
   assert.ok(await live.isVisible())
   await page.locator('#exit').click()
+  await page.waitForSelector('main:not(.crossing) #model[data-ready=still]')
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'jump')
   await afterPaint(page)
-  assert.ok(
-    (
-      await page.screenshot({
-        style: backdrop,
-        clip,
-        path: process.env.IMAGES ? process.env.IMAGES + '/after.png' : undefined,
-      })
-    ).equals(before),
-    'Kamerabild nach der Rückkehr verändert',
-  )
+  assert.deepEqual(await marker.boundingBox(), position)
+  assert.ok((await captureCity('after')).equals(before), 'Kamerabild nach der Rückkehr verändert')
   await page.keyboard.press('0')
   await afterPaint(page)
   await waitForModel(page)
-  assert.equal(await page.locator('#choice').textContent(), 'Altes Schloss')
+  assert.equal(await page.locator('#choice').textContent(), 'Innenstadt')
 }
 async function spin(page: Page) {
   return page.evaluate(async () => {
@@ -267,63 +269,69 @@ try {
       await waitForModel(page)
       const model = page.locator('#model')
       assert.equal(await model.getAttribute('data-renderer'), cpu ? 'CPU' : 'WebGL 2')
+      if (cpu) {
+        const url = '**/api/v1/places/altes-schloss.json'
+        await page.route(url, (route) => route.fulfill({ status: 503, body: '' }), { times: 1 })
+        await page.locator('#pin').click()
+        await page.locator('#failed').waitFor()
+        await page.waitForSelector('main:not([inert]) #jump')
+        let resume!: () => void
+        const held = new Promise<void>((resolve) => {
+          resume = resolve
+        })
+        await page.route(
+          url,
+          async (route) => {
+            await held
+            await route.continue()
+          },
+          { times: 1 },
+        )
+        await page.locator('#jump').click()
+        await page.locator('#flight button').click()
+        await page.waitForSelector('main:not([inert]) #jump')
+        resume()
+        await afterPaint(page)
+        assert.equal(await page.locator('#journey').isVisible(), false)
+      }
       await checkSchloss(page, photos)
-      if (cpu) console.log('Altes Schloss', JSON.stringify(await spin(page)))
-      await page.getByLabel('Blickwinkel auswählen').selectOption({ label: 'Papierstadt' })
-      await page.waitForSelector('canvas[data-scene="erft-01"][data-ready="still"]')
-      assert.equal(await page.locator('#jump').isVisible(), false)
       const image = PNG.sync.read(await page.screenshot())
       let red = 0
       for (let i = 0; i < image.data.length; i += 4) if (image.data[i] - image.data[i + 1] > 75) red++
       assert.ok(red > 2200, 'Dächer fehlen')
-      for (const [view, label] of [
-        ['Papierstadt', 'Start'],
-        ['Alle 1.000 Platten', 'Übersicht'],
-        ['An der Erft', 'Einzelplatte'],
-      ]) {
-        if (label !== 'Start') {
-          await page.getByLabel('Blickwinkel auswählen').selectOption({ label: view })
-          await page.waitForSelector(
-            label === 'Übersicht'
-              ? 'canvas[data-detail="0"][data-tiles="1000"][data-ready="still"]'
-              : 'canvas[data-detail="2"][data-tiles="1"][data-ready="still"]',
-          )
+      const select = page.getByLabel('Blickwinkel auswählen')
+      for (const name of ['Innenstadt', 'Marktplatz', 'Altes Schloss']) {
+        await select.selectOption({ label: name })
+        await afterPaint(page)
+        await waitForModel(page)
+        if (cpu || process.env.BENCH_GL) {
+          const result = await spin(page)
+          console.log(name, JSON.stringify(result))
+          assert.ok(result.draws >= 80)
+          assert.equal(result.idle, 0)
         }
-        if (!cpu && !process.env.BENCH_GL) {
-          console.log('SwiftShader', label, await model.getAttribute('data-tiles'), 'Platten')
-          continue
-        }
-        const result = await spin(page)
-        console.log(browser.version(), label, JSON.stringify(result))
-        assert.ok(result.draws >= 80)
-        assert.equal(result.idle, 0)
       }
-      await page.mouse.move(512, 360)
-      await page.mouse.down()
-      await page.mouse.move(720, 280, { steps: 4 })
-      await page.mouse.up()
-      await page.mouse.wheel(0, 480)
-      await page.mouse.wheel(0, 180)
-      await page.waitForSelector('canvas[data-detail="1"][data-ready="still"]')
-      await page.getByLabel('Blickwinkel auswählen').selectOption({ label: 'Das Papierboot' })
-      await page.waitForSelector('canvas[data-detail="2"][data-ready="still"]')
+      await select.selectOption({ label: 'Bahnhof' })
+      await afterPaint(page)
+      await waitForModel(page)
+      assert.ok(await page.locator('#locate').isVisible())
+      await page.locator('#locate').click()
+      await page.locator('#jump').waitFor()
+      assert.equal(await page.locator('#choice').textContent(), 'Altes Schloss')
       await page.keyboard.press('0')
-      await page.waitForSelector('canvas[data-detail="1"][data-ready="still"]')
-      assert.equal(await page.locator('#choice').textContent(), 'Papierstadt')
+      await afterPaint(page)
       await page.setViewportSize({ width: 390, height: 844 })
-      await page.waitForSelector('canvas[data-detail="0"][data-ready="still"]')
-      await page.keyboard.press('w')
-      await page.waitForSelector('canvas[data-tiles="1000"][data-ready="still"]')
-      if (process.env.IMAGES)
-        await page.screenshot({ path: process.env.IMAGES + (cpu ? '/cpu.png' : '/gl.png') })
-      await page.mouse.dblclick(190, 415)
-      await page.waitForFunction(() => Number(document.querySelector('canvas')?.dataset.tiles) < 80)
+      await waitForModel(page)
       await page.locator('#info').click()
-      assert.equal(await page.locator('#help').isVisible(), true)
+      assert.ok(await page.locator('#help').isVisible())
+      await page.locator('#help .credits').click()
+      assert.match((await page.locator('#records').textContent())!, /Flächennutzung/)
       await page.keyboard.press('Escape')
-      await page.getByLabel('Blickwinkel auswählen').selectOption({ label: 'Altes Schloss' })
-      await page.waitForSelector('canvas[data-scene="altes-schloss"][data-ready="still"]')
+      await page.keyboard.press('Escape')
+      await page.emulateMedia({ reducedMotion: 'no-preference' })
       await page.locator('#jump').click()
+      await page.waitForSelector('main.crossing')
+      await page.waitForSelector('#live[data-state=still]')
       await checkTransition(page)
       assert.equal(await page.locator('#journey').isVisible(), false)
       assert.deepEqual(errors, [])

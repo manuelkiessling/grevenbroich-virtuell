@@ -16,6 +16,12 @@ const poses: Record<string, () => Orbit> = {
   above: () => ({ yaw: 0, tilt: Math.PI / 2, zoom: 0.88, center: [-3, 0, 1] }),
 }
 
+export function preload(place: PlaceDetails) {
+  const latest = place.moments.at(-1)!
+  const building = place.models.find((m) => m.years.includes(latest.year))
+  return building ? model(building.id) : undefined
+}
+
 export function travel(place: PlaceDetails) {
   const years = place.moments.map((m) => m.year)
   const dialog = document.querySelector<HTMLDialogElement>('#journey')!
@@ -60,6 +66,7 @@ export function travel(place: PlaceDetails) {
     flight = 0,
     version = 0,
     coarse = false
+  let arrival = 0
   function render(now: number) {
     raf = 0
     if (!dialog.open || !layers.length || pending) return
@@ -88,12 +95,29 @@ export function travel(place: PlaceDetails) {
       }
     }
     stopMorph()
+    // Start near orthographic. Increase the perspective while keeping
+    // the scale of the focus plane fixed as the paper fades away.
+    const t = reduced.matches ? 1 : clamp((now - arrival) / 620, 0, 1)
+    const entering = arrival > 0 && t < 1
+    if (entering) {
+      coarse = true
+      raf = requestAnimationFrame(render)
+    } else if (arrival) {
+      arrival = 0
+      coarse = false
+    }
     const movingPixels = accelerated ? 800000 : detailed ? 165000 : 205000
     const scale = Math.min(
       detailed && !coarse ? 2 : 1.55,
       Math.sqrt((coarse ? movingPixels : 2200000) / (w * h)),
     )
-    draw(layers, orbit, Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)), coarse)
+    draw(
+      layers,
+      entering ? { ...orbit, perspective: 0.15 + 0.85 * t * t * (3 - 2 * t) } : orbit,
+      Math.max(1, Math.round(w * scale)),
+      Math.max(1, Math.round(h * scale)),
+      coarse,
+    )
     canvas.dataset.state = coarse ? 'moving' : 'still'
   }
   function stopMorph() {
@@ -259,11 +283,15 @@ export function travel(place: PlaceDetails) {
     }
     // Preserve the actual comparison year on round trips, even when several
     // photographs share one model. Only moving to another era selects its anchor.
-    visit(detail ? place.models.findIndex((m) => m.years.includes(selected)) : years.indexOf(selected), false)
+    return visit(
+      detail ? place.models.findIndex((m) => m.years.includes(selected)) : years.indexOf(selected),
+      false,
+    )
   }
   get('detail-view').onclick = () => timeline(true)
   get('photo-view').onclick = () => timeline(false)
   async function visit(index: number, timeChange = true) {
+    arrival = 0
     const current = ++version
     pending = true
     const building = detailed ? place.models[index] : undefined
@@ -376,11 +404,13 @@ export function travel(place: PlaceDetails) {
     overlay.width = 1
     canvas.width = 1
   })
-  return (view: string) => {
+  return async (pose: Orbit) => {
     dialog.showModal()
-    orbit = poses[view]()
+    orbit = pose
     selected = years[years.length - 1]
     get('technique').hidden = !place.models.length
-    timeline(!!place.models.length)
+    await timeline(!!place.models.length)
+    arrival = reduced.matches ? 0 : performance.now()
+    await new Promise(requestAnimationFrame)
   }
 }

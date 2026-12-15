@@ -58,9 +58,27 @@ export async function credits(year?: number, selection?: string[], modelId?: str
           : 'Die Luftbilder zeigen denselben Ausschnitt von 150 × 120 Metern. Norden ist oben. Bei historischen Aufnahmen sind leichte Lageabweichungen möglich.',
       )
     } else {
+      paragraph('Papierstadt · Innenstadt', 'h3')
       paragraph(
-        'Das Papiermodell verwendet vereinfachte amtliche Grundrisse und Dachformen. Farben, Bäume und Wege sind frei nach Fotos gestaltet.',
+        'Die Innenstadt zeigt einen Ausschnitt von 1.240 × 1.120 Metern. Gebäude und Dachformen stammen aus dem 3D-Gebäudemodell, Straßen, Erft, Grünflächen, Gleise und Brücken aus dem Liegenschaftskataster. Gelände, Fassaden und Bäume sind vereinfacht.',
       )
+      const p = paragraph('Geobasis NRW · ')
+      p.append(
+        link('LoD2', 'https://www.opengeodata.nrw.de/produkte/geobasis/3dg/lod2_gml/lod2_gml/'),
+        ' · ',
+        link(
+          'Flächennutzung',
+          'https://www.wfs.nrw.de/geobasis/wfs_nw_alkis_vereinfacht?SERVICE=WFS&REQUEST=GetCapabilities',
+        ),
+        ' · ',
+        link(
+          'Bahn und Brücken',
+          'https://www.wfs.nrw.de/geobasis/wfs_nw_alkis_aaa-modell-basiert?SERVICE=WFS&REQUEST=GetCapabilities',
+        ),
+        ' · ',
+        link('DL-DE Zero 2.0', 'https://www.govdata.de/dl-de/zero-2-0'),
+      )
+      paragraph('Altes Schloss · Modelle und Fotos', 'h3')
     }
     function entry(s: Source) {
       const p = paragraph('')

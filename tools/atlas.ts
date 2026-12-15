@@ -24,7 +24,7 @@ function cut<T extends Face>(face: T, density: number): Cut & T {
   }
   const [l, r] = bounds(u),
     [lo, hi] = bounds(v)
-  const scale = face.color === 'floor' ? density * 0.53 : density
+  const scale = density
   const origin = plus(a, plus(mul(u, l), mul(v, lo)))
   const w = Math.ceil((r - l) * scale) + 2,
     h = Math.ceil((hi - lo) * scale) + 2
@@ -50,8 +50,6 @@ export function pack<T extends Face>(faces: T[], density: number | ((f: T) => nu
     height = Math.max(height, y + cut.h)
     x += cut.w
   }
-  // Draw floor after the models so most covered pixels fail the depth test early.
-  cuts.sort((a, b) => +(a.color === 'floor') - +(b.color === 'floor'))
   return { cuts, width, height }
 }
 
@@ -60,8 +58,7 @@ export function geometry({ cuts, width, height }: Atlas) {
   const vertices = new Float32Array(cuts.reduce((n, f) => n + 3 * (f.points.length - 2) * STRIDE, 0))
   let j = 0
   for (const f of cuts) {
-    const color =
-      f.color === 'floor' ? [0, 0, 0] : [0, 2, 4].map((i) => parseInt(f.color.slice(i, i + 2), 16) / 255)
+    const color = [0, 2, 4].map((i) => parseInt(f.color.slice(i, i + 2), 16) / 255)
     for (let i = 2; i < f.points.length; i++) {
       for (const q of [f.points[0], f.points[i - 1], f.points[i]]) {
         const rel = minus(q, f.origin)

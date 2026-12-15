@@ -15,7 +15,7 @@
   --gold: #ffda8b;
 }
 #journey::backdrop {
-  background: #18251f;
+  background: transparent;
 }
 #horizon,
 :is(#live, #records-blend),

@@ -403,3 +403,165 @@ dd {
     font-size: 17px;
   }
 }
+#portal {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  --pin: #ffca66;
+  --height: min(var(--stem), var(--space));
+  --stem: clamp(34px, 6.1vh, 67px);
+}
+#portal::before,
+#portal::after {
+  content: '';
+  position: absolute;
+  left: 0;
+}
+#portal::before {
+  width: 3px;
+  bottom: 0;
+  height: calc(var(--height) + 2px);
+  background: #ffe5a0;
+  box-shadow: 0 1px 3px #37170370;
+  transform: translateX(-50%);
+}
+#portal::after {
+  width: 12px;
+  height: 12px;
+  border: 3px solid #fff9dd;
+  background: #f9883e;
+  box-shadow:
+    0 0 0 2px #65331d5e,
+    0 0 0 8px #ffcf6190,
+    0 2px 6px #633f25b5;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+#jump {
+  position: absolute;
+  bottom: var(--height);
+  left: var(--shift);
+  translate: -50% 0;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  white-space: nowrap;
+  pointer-events: auto;
+  background: #193d33;
+  color: #fffbed;
+  padding: 10px 15px 11px 12px;
+  border: 1.5px solid #ffedc5;
+  box-shadow:
+    0 8px 18px #3b2a1b40,
+    0 2px 4px #24140945;
+  border-radius: 17px;
+  font:
+    620 20px/1.1 Fraunces,
+    serif;
+  letter-spacing: -0.6px;
+  height: auto;
+}
+#jump:hover {
+  background: #275846;
+  transform: translateY(-2px);
+}
+#jump small {
+  display: block;
+  color: #ffdb8d;
+  text-transform: uppercase;
+  font:
+    800 10px/1.4 DM,
+    sans-serif;
+  letter-spacing: 1.9px;
+  margin-bottom: 1px;
+}
+#jump .clock {
+  width: 30px;
+  height: 30px;
+  color: var(--pin);
+}
+#jump .enter {
+  width: 17px;
+}
+#portal.below #jump {
+  top: var(--height);
+  bottom: auto;
+}
+#portal.below::before {
+  bottom: auto;
+  top: 0;
+}
+@media (max-width: 620px) {
+  #jump {
+    padding: 9px 12px;
+    gap: 9px;
+    font-size: 17px;
+    border-radius: 14px;
+  }
+  #jump .clock {
+    width: 25px;
+    height: 25px;
+  }
+}
+main :is(header, footer, #portal) {
+  transition: opacity 0.22s;
+}
+main.crossing :is(header, footer, #portal) {
+  opacity: 0;
+}
+#pin {
+  position: absolute;
+  top: calc(100% + var(--height));
+  left: calc(50% - var(--shift));
+  width: 40px;
+  height: 40px;
+  translate: -50% -50%;
+}
+#portal.below #pin {
+  top: calc(-1 * var(--height));
+}
+#flight,
+#failed {
+  position: fixed;
+  left: 50%;
+  bottom: 14%;
+  translate: -50% 0;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 10px 18px;
+  box-shadow: var(--shadow);
+  border-radius: 24px;
+  width: max-content;
+  max-width: 90vw;
+}
+#flight:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+#flight button {
+  padding: 0 12px;
+  color: var(--ink);
+  background: var(--paper);
+}
+#failed {
+  bottom: auto;
+  top: 15%;
+  margin: 0;
+  pointer-events: none;
+}
+#portal.close:not(.below) {
+  --stem: clamp(56px, 12vh, 115px);
+}
+@media (max-width: 620px) and (min-height: 570px) {
+  #portal.wide:not(.below) {
+    --stem: min(44vw, 24vh);
+  }
+}
+@media (max-width: 410px), (max-height: 510px) and (max-width: 620px) {
+  #locate span {
+    display: none;
+  }
+}

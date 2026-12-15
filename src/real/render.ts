@@ -17,7 +17,7 @@ export type Layer = {
   terrain?: boolean
   surface?: HTMLCanvasElement
 }
-export type Orbit = { yaw: number; tilt: number; zoom: number; center: Point }
+export type Orbit = { yaw: number; tilt: number; zoom: number; center: Point; perspective?: number }
 export function camera(o: Orbit, w: number, h: number) {
   const ca = Math.cos(o.yaw),
     sa = Math.sin(o.yaw),
@@ -33,7 +33,7 @@ export function camera(o: Orbit, w: number, h: number) {
     scale * v[2],
     add - scale * dot(v, o.center),
   ]
-  return { x: row(right, focal), y: row(up, -focal), z: row(eye, -1, distance) }
+  return { x: row(right, focal), y: row(up, -focal), z: row(eye, -(o.perspective ?? 1), distance) }
 }
 // A small view-dependent shift of the reflected sky band on glazing.
 // Opaque materials remain fixed to the building.

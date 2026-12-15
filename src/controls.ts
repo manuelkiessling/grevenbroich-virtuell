@@ -1,4 +1,4 @@
-import { world } from './world/grid.ts'
+import { city } from './world/plate.ts'
 import { clamp } from './math.ts'
 import { views, move, type Camera } from './render/camera.ts'
 
@@ -17,29 +17,25 @@ export function controls(el: HTMLCanvasElement, camera: Camera, draw: () => void
   }
   function zoom(factor: number, x = 0, y = 0) {
     const from = camera.zoom
-    camera.zoom = clamp(from * factor, camera.single ? 0.48 : 0.019, 6)
+    camera.zoom = clamp(from * factor, 0.045, 4)
     const delta = 1 - camera.zoom / from
     pan(delta * x, delta * y)
   }
   function go(view: string, dest = views[view]()) {
     cancelAnimationFrame(tween)
     const initial = { ...camera }
-    camera.single = dest.single
-    camera.place = dest.place
     el.dispatchEvent(new CustomEvent('view', { detail: view }))
     const start = performance.now()
     const delta = dest.yaw - camera.yaw
     const turn = Math.atan2(Math.sin(delta), Math.cos(delta))
-    const instant = initial.place !== dest.place || matchMedia('(prefers-reduced-motion: reduce)').matches
+    const instant = matchMedia('(prefers-reduced-motion: reduce)').matches
     function step(time: number) {
       const f = instant ? 1 : clamp((time - start) / 520, 0, 1),
         t = f * f * (3 - 2 * f)
       camera.yaw = initial.yaw + turn * t
       camera.elevation = initial.elevation + (dest.elevation - initial.elevation) * t
       camera.zoom = initial.zoom * Math.pow(dest.zoom / initial.zoom, t)
-      camera.origin = dest.origin.map(
-        (v, i) => initial.origin[i] + (v - initial.origin[i]) * t,
-      ) as Camera['origin']
+      camera.origin = panBetween(initial, dest, t)
       draw()
       if (f < 1) tween = requestAnimationFrame(step)
     }
@@ -89,14 +85,10 @@ export function controls(el: HTMLCanvasElement, camera: Camera, draw: () => void
     const rect = size(),
       x = e.offsetX - rect.width / 2,
       y = e.offsetY - rect.height / 2
-    if (!camera.single && camera.zoom < 0.7) {
-      const target = { ...camera }
-      move(target, -x, -y, rect.width, rect.height)
-      const [cx, , cz] = target.origin
-      const distance = (p: (typeof world)[number]) => (cx - p.x) ** 2 + (cz - p.z) ** 2
-      const chosen = world.reduce((a, b) => (distance(a) < distance(b) ? a : b))
-      go('Papierstadt', { ...camera, zoom: 1, origin: [chosen.x, 0.54, chosen.z] })
-    } else zoom(1.55, x, y)
+    const target = { ...camera }
+    move(target, -x, -y, rect.width, rect.height)
+    target.zoom = Math.min(4, camera.zoom * 2.35)
+    go('Freier Blick', target)
   })
   const actions: Record<string, () => void> = {
     left: () => rotate(-Math.PI / 8, 0),
@@ -104,9 +96,8 @@ export function controls(el: HTMLCanvasElement, camera: Camera, draw: () => void
     in: () => zoom(1.32),
     out: () => zoom(1 / 1.32),
     home: () => {
-      go(camera.place?.title ?? 'Papierstadt')
+      go(city.title)
     },
-    world: () => go('Alle 1.000 Platten'),
     up: () => rotate(0, 0.15),
     down: () => rotate(0, -0.15),
   }
@@ -120,7 +111,6 @@ export function controls(el: HTMLCanvasElement, camera: Camera, draw: () => void
     '-': 'out',
     '0': 'home',
     Home: 'home',
-    w: 'world',
   }
   function action(key: string) {
     cancelAnimationFrame(tween)
@@ -128,6 +118,7 @@ export function controls(el: HTMLCanvasElement, camera: Camera, draw: () => void
   }
   window.addEventListener('keydown', (e) => {
     if (
+      el.closest('[inert]') ||
       e.ctrlKey ||
       e.metaKey ||
       e.altKey ||
@@ -140,5 +131,13 @@ export function controls(el: HTMLCanvasElement, camera: Camera, draw: () => void
       action(shortcuts[e.key])
     }
   })
-  return { go, action }
+  return { go, action, stop: () => cancelAnimationFrame(tween) }
+}
+
+// Interpolate in screen space as the scale changes. A point at the
+// destination stays in frame throughout a long flight.
+export function panBetween(from: Camera, to: Camera, t: number) {
+  const k = to.zoom / from.zoom
+  const q = Math.abs(k - 1) < 0.00001 ? t : (1 - k ** -t) / (1 - 1 / k)
+  return to.origin.map((v, i) => from.origin[i] + (v - from.origin[i]) * q) as Camera['origin']
 }

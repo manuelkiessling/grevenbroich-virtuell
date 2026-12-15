@@ -1,17 +1,18 @@
-import { visible, reference } from '../world/grid.ts'
-import { study, schloss } from '../world/plate.ts'
-import { detailFor, frame, views } from './camera.ts'
-import { STRIDE, type Batch, type Renderer, type Frame } from './format.ts'
+import { city } from '../world/plate.ts'
+import { frame, views, project } from './camera.ts'
+import type { Renderer, Frame } from './format.ts'
 import { webgl } from './gl.ts'
 import { software } from './cpu.ts'
 import { load } from './loader.ts'
 
 export function stage(element: HTMLCanvasElement) {
   const params = new URLSearchParams(location.search)
-  const startView = params.get('view') === 'stadt' ? 'Papierstadt' : schloss.title
+  const startView = city.title
   const camera = views[startView]()
   const status = document.querySelector<HTMLElement>('#status')!
-  const batches = new Map<string, Promise<Batch>>()
+
+  const target = document.querySelector<HTMLElement>('#portal')!
+  const locate = document.querySelector<HTMLElement>('#locate')!
   let renderer: Renderer
   let canvas = element
   function fallback() {
@@ -27,11 +28,16 @@ export function stage(element: HTMLCanvasElement) {
     renderer = fallback()
   }
 
-  let active: Batch | undefined
-  let requested = '',
-    scene = '',
-    desired = -1,
-    scheduled = 0,
+  let active: Awaited<ReturnType<typeof load>> | undefined
+  load()
+    .then((scene) => {
+      active = scene
+      invalidate()
+    })
+    .catch(() => {
+      status.textContent = 'Das Modell konnte nicht geladen werden. Bitte die Seite neu laden.'
+    })
+  let scheduled = 0,
     settle = 0,
     moving = false,
     last = 0
@@ -48,45 +54,21 @@ export function stage(element: HTMLCanvasElement) {
     const width = Math.max(1, Math.round(w * ratio)),
       height = Math.max(1, Math.round(h * ratio))
     const view = frame(camera, width, height)
-    view.moving = moving
-    const place = camera.place
-    const id = place?.id ?? study.id
-    if (scene !== id) {
-      scene = id
-      desired = -1
-      active = undefined
-      canvas.dataset.ready = 'loading'
-      status.textContent = 'Das Papiermodell wird aufgebaut …'
-      status.hidden = false
-    }
-    // A real place has one mesh, fixed detail and no grid or palette variants.
-    view.tiles = place ? [reference] : visible(view, width, height, !!camera.single)
-    const level = place
-      ? 2
-      : detailFor(frame(camera, w, h).pixels * Math.min(1.65, devicePixelRatio), desired)
-    if (desired !== level) {
-      desired = level
-      const key = id + '-' + level
-      requested = key
-      if (!batches.has(key)) batches.set(key, load(id, level))
-      batches
-        .get(key)!
-        .then((batch) => {
-          if (key !== requested) return
-          active = { ...batch, unique: !!place }
-          invalidate()
-        })
-        .catch(() => {
-          batches.delete(key)
-          if (key !== requested) return
-          desired = -1
-          status.textContent = 'Das Modell konnte nicht geladen werden. Bitte die Seite neu laden.'
-          status.hidden = false
-        })
-    }
     if (!active) return
     const start = performance.now()
-    renderer.render(active, view, width, height)
+    const triangles = renderer.render(active.batches, view, width, height)
+    const [x, y] = project(frame(camera, w, h), [0, 2.4, 0])
+    const left = w / 2 + x,
+      top = h / 2 + y
+    target.hidden = left < 12 || left > w - 12 || top < 72 || top > h - 34
+    target.style.transform = 'translate(' + left + 'px,' + top + 'px)'
+    target.style.setProperty('--shift', Math.min(w - 109, Math.max(109, left)) - left + 'px')
+    const below = top < Math.min(175, h * 0.5)
+    target.classList.toggle('below', below)
+    target.style.setProperty('--space', Math.max(28, (below ? h - top : top) - (h < 501 ? 128 : 155)) + 'px')
+    target.classList.toggle('wide', camera.zoom < 0.14)
+    target.classList.toggle('close', camera.zoom > 0.75)
+    locate.hidden = !target.hidden
     const ms = performance.now() - start
     const dt = start - last
     // Resizing the drawing buffer itself costs time. Adapt in steps, not each frame.
@@ -106,15 +88,13 @@ export function stage(element: HTMLCanvasElement) {
     if (display)
       display.textContent = [
         renderer.name,
-        view.tiles.length === 1 ? '1 Platte' : view.tiles.length.toLocaleString('de-DE') + ' Platten',
-        place ? 'Feste Detailstufe' : 'Stufe ' + (active.detail + 1) + '/3',
-        ((active.vertices.length * view.tiles.length) / (3 * STRIDE)).toLocaleString('de-DE') + ' Dreiecke',
+        active.buildings.toLocaleString('de-DE') + ' Gebäudeobjekte',
+        triangles.toLocaleString('de-DE') + ' sichtbare Dreiecke',
         width + ' × ' + height + ' px',
       ].join(' · ')
-    canvas.dataset.scene = id
-    canvas.dataset.tiles = String(view.tiles.length)
+    canvas.dataset.scene = city.id
     canvas.dataset.renderer = renderer.name
-    canvas.dataset.detail = String(active.detail)
+    canvas.dataset.triangles = String(triangles)
     canvas.dataset.ready = moving ? 'moving' : 'still'
   }
   function invalidate() {
@@ -144,9 +124,9 @@ export function stage(element: HTMLCanvasElement) {
   // The comparison gets its own, one-off drawing in the orthophoto's
   // coordinate system. Never move or resize the interactive camera.
   function snapshot(target: HTMLCanvasElement, view: Frame) {
-    if (!active?.unique) return false
+    if (!active) return false
     const engine = software(target)
-    engine.render(active, view, target.width, target.height)
+    engine.render(active.batches, view, target.width, target.height)
     engine.dispose()
     return true
   }

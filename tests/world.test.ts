@@ -1,61 +1,65 @@
-import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { world, reference, visible, layouts } from '../src/world/grid.ts'
-import { frame, project, views } from '../src/render/camera.ts'
-import { STRIDE } from '../src/render/format.ts'
-import { variations } from '../src/render/palette.ts'
-import { geometry, pack } from '../tools/atlas.ts'
-import { buildModel } from '../src/model/scene.ts'
+import { test } from 'node:test'
+import { readFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
+import { city } from '../src/world/plate.ts'
+import { STRIDE, ranges } from '../src/render/format.ts'
+import { decodeCity } from '../src/render/city.ts'
+import { frame, home, location, project, views } from '../src/render/camera.ts'
+import { approach } from '../src/crossing.ts'
+import { panBetween } from '../src/controls.ts'
+import { camera as perspective } from '../src/real/render.ts'
 
-test('32 × 32 abzüglich sechs Platten an jeder Ecke ergibt 1.000 eindeutige Standorte', () => {
-  assert.equal(world.length, 1000)
-  assert.equal(new Set(world.map((p) => p.x + '/' + p.z)).size, 1000)
-  assert.equal(new Set(world.map((p) => p.turn + '/' + p.palette)).size, 2 * layouts)
-  assert.ok(world.includes(reference))
-  const vertices = geometry(pack(buildModel(0), 14, 512))
-  const options = variations(vertices)
-  assert.equal(options.length, layouts)
-  assert.equal(options[0], vertices)
-  assert.equal(variations(vertices), options)
-  for (const copy of options) {
-    for (let i = 0; i < vertices.length; i++)
-      if (i % STRIDE < 5 || i % STRIDE >= 8) assert.equal(vertices[i], copy[i])
-  }
-})
-
-test('Gesamtansicht umfasst auch auf kleinen Bildschirmen die ganze Welt', () => {
-  for (const [w, h] of [
+test('Die Übersicht enthält alle vier Ecken der Innenstadtplatte', () => {
+  const [w, s, e, n] = city.bounds
+  for (const [width, height] of [
     [320, 568],
     [844, 390],
     [1920, 1080],
   ]) {
-    const f = frame(views['Alle 1.000 Platten'](), w, h)
-    assert.equal(visible(f, w, h, false).length, 1000)
-    for (const t of world) {
-      for (const dx of [-5, 5])
-        for (const dz of [-3.6, 3.6]) {
-          const [x, y] = project(f, [t.x + dx, 0, t.z + dz])
-          assert.ok(Math.abs(x) <= w / 2 && Math.abs(y) <= h / 2)
-        }
-    }
+    const f = frame(home(), width, height)
+    for (const a of [w, e])
+      for (const b of [s, n]) {
+        const [x, y] = project(f, location(a, b, 0))
+        assert.ok(Math.abs(x) < width / 2 && Math.abs(y) < height / 2)
+      }
   }
 })
-
-test('Bildausschnitt blendet entfernte Platten aus und behält angeschnittene Platten', () => {
-  for (const yaw of [-2, -0.4, 0.51, 1.56, 2.4]) {
-    const f = frame({ ...views['Papierstadt'](), yaw }, 1024, 720)
-    const tiles = visible(f, 1024, 720, false)
-    assert.ok(tiles.length > 10 && tiles.length < 80)
-    for (const p of world) {
-      for (const corner of [
-        [5, 0, 3.6],
-        [-5, 0, -3.6],
-        [-2.54, 3.173, -1.185],
-      ]) {
-        const [x, y] = project(f, [p.x + corner[0] * p.turn, corner[1], p.z + corner[2] * p.turn])
-        if (Math.abs(x) < 512 && Math.abs(y) < 360) assert.ok(tiles.includes(p))
+test('Geometrie der Innenstadt hat gültige Blöcke und spart entfernte Viertel aus', () => {
+  const src = Uint8Array.from(gunzipSync(readFileSync('public/innenstadt/stadt.bin')))
+  const mesh = decodeCity(src.buffer)
+  assert.ok(mesh.buildings > 2000 && mesh.trees > 1000)
+  assert.ok(mesh.vertices.every(Number.isFinite))
+  let end = 0
+  for (const b of mesh.blocks) {
+    assert.equal(b.start, end)
+    assert.ok(b.count > 0 && b.count % 3 === 0)
+    end += b.count
+  }
+  assert.equal(end * STRIDE, mesh.vertices.length)
+  assert.ok(end / 3 < 100000)
+  const batch = { ...mesh, light: {} as HTMLImageElement }
+  const scene = frame(views['Altes Schloss'](), 900, 600)
+  assert.ok(ranges(batch, scene, 900, 600).reduce((n, b) => n + b.count, 0) < end / 5)
+  assert.throws(() => decodeCity(src.slice(0, -4).buffer))
+})
+test('Die Überfahrt hält Blickrichtung, Neigung und Metermaß am Ziel', () => {
+  for (const yaw of [-2.5, -0.4, 1.3])
+    for (const [w, h] of [
+      [390, 844],
+      [1280, 720],
+    ]) {
+      const from = { ...home(), yaw }
+      const { target, orbit } = approach(from, w, h)
+      assert.equal(orbit.yaw, yaw)
+      assert.equal(orbit.tilt, from.elevation)
+      const f = frame(target, w, h),
+        real = perspective(orbit, w, h)
+      assert.ok(Math.abs(Math.hypot(...real.x.slice(0, 3)) / 88 - f.pixels / 8) < 1e-6)
+      for (const t of [0, 0.16, 0.51, 0.76, 1]) {
+        const a = panBetween(from, target, t),
+          b = panBetween(target, from, 1 - t)
+        assert.ok(a.every((v, i) => Math.abs(v - b[i]) < 1e-7))
       }
     }
-    assert.deepEqual(visible(f, 1024, 720, true), [reference])
-  }
 })

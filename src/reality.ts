@@ -1,3 +1,4 @@
+import type { crossing } from './crossing.ts'
 import { schlossPlan } from './render/camera.ts'
 import type { Frame } from './render/format.ts'
 import { getCastle, credits } from './catalog.ts'
@@ -7,7 +8,7 @@ import './reality.css'
 
 export function reality(
   snapshot: (target: HTMLCanvasElement, view: Frame) => boolean,
-  viewName: () => string,
+  enter: ReturnType<typeof crossing>,
 ) {
   let place: PlaceDetails
   document.querySelector('#help .credits')!.addEventListener('click', () => credits())
@@ -136,22 +137,16 @@ export function reality(
     split(50)
   })
   const jump = document.querySelector<HTMLButtonElement>('#jump')!
-  let launch: ((view: string) => void) | undefined
-  jump.addEventListener('click', async () => {
-    jump.disabled = true
-    try {
-      place = await getCastle()
-      if (!launch) launch = (await import('./real/journey.ts')).travel(place)
-      const chosen = viewName()
-      launch(chosen === 'Schlosshof' ? 'court' : chosen === 'Südwestgiebel' ? 'south' : 'home')
-    } catch {
-      const info = document.querySelector<HTMLElement>('#status')!
-      info.hidden = false
-      info.textContent = 'Zeitreise nicht verfügbar. Bitte erneut versuchen.'
-    } finally {
-      jump.disabled = false
-    }
-  })
+  let launch: ReturnType<typeof import('./real/journey.ts').travel> | undefined
+  jump.addEventListener('click', () =>
+    enter(async () => {
+      const [data, journey] = await Promise.all([getCastle(), import('./real/journey.ts')])
+      place = data
+      if (!launch) launch = journey.travel(place)
+      await journey.preload(place)
+      return launch
+    }),
+  )
   document
     .querySelector('#evidence')!
     .addEventListener('click', () =>
@@ -165,5 +160,4 @@ export function reality(
     dialog.showModal()
     mode(false)
   })
-  return jump
 }

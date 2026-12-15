@@ -178,9 +178,7 @@ function wings(p: Paper) {
 }
 
 export function buildSchloss() {
-  const p = new Paper(2)
-  p.box('a8bf61', 0, -0.441, 0, 10, 0.34, 7.2, 'c29460')
-  p.box('b4c963', 0, -0.101, 0, 10, 0.101, 7.2, '9eb04d')
+  const p = new Paper()
   function patch(tone: string, y: number, corners: Plan[]) {
     p.sheet(
       tone,

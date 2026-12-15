@@ -1,28 +1,32 @@
 import { clamp, cross, dot, minus, type Point } from '../math.ts'
-import { schloss, schlossMap, toModel, type Place } from '../world/plate.ts'
-import { centre, stepX, stepZ, reference } from '../world/grid.ts'
+import { city, schloss, schlossMap, toModel } from '../world/plate.ts'
 import type { Frame } from './format.ts'
 export interface Camera {
-  place?: Place
-  single?: boolean
   yaw: number
   elevation: number
   zoom: number
   origin: Point
 }
 
+export function location(east: number, north: number, h = 6): Point {
+  const [x, , z] = toModel(schloss, east, north, schloss.unitsPerMetre)
+  return [x, h * schloss.unitsPerMetre, z]
+}
+const [w, s, e, n] = city.bounds
 export const home = (): Camera => ({
-  yaw: 0.51,
-  elevation: 0.553,
-  single: true,
-  zoom: 1,
-  origin: [0, 0.54, 0],
+  yaw: -0.32,
+  elevation: 0.685,
+  zoom: 0.066,
+  origin: location((w + e) / 2, (s + n) / 2),
 })
-
 export const views: Record<string, () => Camera> = {
+  [city.title]: home,
+  Marktplatz: () => ({ yaw: -0.68, elevation: 0.57, zoom: 0.46, origin: location(331200, 5662463, 14) }),
+  Bahnhof: () => ({ yaw: 1.04, elevation: 0.54, zoom: 0.39, origin: location(330576, 5662960) }),
+  Stadtpark: () => ({ yaw: -0.49, elevation: 0.72, zoom: 0.32, origin: location(331068, 5662710) }),
+  Schlossstadion: () => ({ yaw: -0.51, elevation: 0.8, zoom: 0.37, origin: location(331100, 5662040) }),
   [schloss.title]: () => ({
     ...home(),
-    place: schloss,
     yaw: -0.43,
     elevation: 0.52,
     zoom: 1.04,
@@ -30,7 +34,6 @@ export const views: Record<string, () => Camera> = {
   }),
   Südwestgiebel: () => ({
     ...home(),
-    place: schloss,
     yaw: -0.58,
     elevation: 0.14,
     zoom: 2.86,
@@ -38,42 +41,10 @@ export const views: Record<string, () => Camera> = {
   }),
   Schlosshof: () => ({
     ...home(),
-    place: schloss,
     yaw: -2.89,
     elevation: 0.55,
     zoom: 1.56,
     origin: [-0.1, 1.1, -0.03],
-  }),
-  Papierstadt: () => ({ ...home(), single: false, zoom: 0.33, elevation: 0.64 }),
-  'Alle 1.000 Platten': () => ({
-    ...home(),
-    single: false,
-    zoom: 0.0264,
-    yaw: 0.18,
-    elevation: 0.78,
-    origin: [...centre],
-  }),
-  'An der Erft': home,
-  'Das Papierhaus': () => ({
-    single: true,
-    yaw: 0.165,
-    elevation: 0.369,
-    zoom: 2.01,
-    origin: [-1.52, 1.31, -0.87],
-  }),
-  'Auf der Brücke': () => ({
-    single: true,
-    yaw: 0.314,
-    elevation: 0.403,
-    zoom: 2.98,
-    origin: [2.38, 0.21, 0.507],
-  }),
-  'Das Papierboot': () => ({
-    single: true,
-    yaw: 0.55,
-    elevation: 0.356,
-    zoom: 5.22,
-    origin: [1.725, 0.055, 2.267],
   }),
 }
 
@@ -82,7 +53,7 @@ export function frame(camera: Camera, width: number, height: number): Frame {
   const right: Point = [Math.cos(a), 0, -Math.sin(a)]
   const eye: Point = [Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)]
   const pixels = zoom * Math.min(width / 13.6, height / 9.48)
-  return { right, eye, up: cross(eye, right), origin, pixels, tiles: [] }
+  return { right, eye, up: cross(eye, right), origin, pixels }
 }
 // Project the real plate onto the exact pixel grid of the orthophotos.
 // No camera offsets or manual alignment to individual years.
@@ -95,31 +66,22 @@ export function schlossPlan(): Frame {
     eye: [0, 1, 0],
     origin: [x, y, z],
     pixels: schlossMap.width / ((east - west) * schloss.unitsPerMetre),
-    tiles: [reference],
   }
 }
 
 export function move(camera: Camera, dx: number, dy: number, w: number, h: number) {
   const { pixels, right, up } = frame(camera, w, h)
   const [x, y, z] = camera.origin
-  const rangeX = camera.single ? 5 : 15.5 * stepX,
-    rangeZ = camera.single ? 3.6 : 15.5 * stepZ
-  const cx = camera.single ? 0 : centre[0],
-    cz = camera.single ? 0 : centre[2]
+  const [minX, , minZ] = location(city.bounds[0], city.bounds[3])
+  const [maxX, , maxZ] = location(city.bounds[2], city.bounds[1])
   const dist = dy / pixels / Math.sin(camera.elevation) ** 2
   camera.origin = [
-    clamp(x - (right[0] * dx) / pixels + up[0] * dist, cx - rangeX, cx + rangeX),
+    clamp(x - (right[0] * dx) / pixels + up[0] * dist, minX, maxX),
     y,
-    clamp(z - (right[2] * dx) / pixels + up[2] * dist, cz - rangeZ, cz + rangeZ),
+    clamp(z - (right[2] * dx) / pixels + up[2] * dist, minZ, maxZ),
   ]
 }
 export function project(f: Frame, p: Point) {
   const rel = minus(p, f.origin)
   return [dot(f.right, rel) * f.pixels, -dot(f.up, rel) * f.pixels, dot(f.eye, rel)]
-}
-/** Hysteresis prevents rapid replacements while hovering around a threshold. */
-export function detailFor(pixels: number, previous: number = -1) {
-  if (pixels < (previous === 0 ? 27 : 21)) return 0
-  if (pixels < (previous === 2 ? 43 : 50)) return 1
-  return 2
 }

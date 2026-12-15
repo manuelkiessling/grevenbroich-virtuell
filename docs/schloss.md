@@ -2,7 +2,7 @@
 
 ## Lage und Genauigkeit
 
-Die Platte liegt in ETRS89 / UTM 32N (EPSG:25832). Ihr Mittelpunkt ist
+Das Schloss liegt in ETRS89 / UTM 32N (EPSG:25832). Sein Modellursprung ist
 E 331117, N 5662166. Eine Papiereinheit entspricht acht Metern. Die
 perspektivische Ansicht arbeitet direkt in Metern, mit +X nach Osten, +Y nach
 oben und +Z nach Süden. Die lokale Bezugshöhe liegt bei 51 Metern.
@@ -22,7 +22,7 @@ SHA-256 der ausgewerteten Datei ist
 
 `src/world/rings.ts` enthält die von Hand vereinfachten Umringe. Der Bezugspunkt
 der dortigen Zahlen liegt elf Meter östlich und sechzehn Meter nördlich des
-Plattenmittelpunkts. Das Papiermodell begradigt die abgeschrägte Ecke am
+Modellursprungs. Das Papiermodell begradigt die abgeschrägte Ecke am
 Südwestgiebel. Wege, Bäume, Fenster und Farben sind gestalterische Annäherungen.
 
 ## Das Detailmodell

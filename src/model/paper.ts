@@ -6,15 +6,10 @@ export interface Face {
   color: string
   twoSided: boolean
 }
-export type Detail = 0 | 1 | 2 // silhouette, medium, close
 
 /** Construction tools used at build time only. */
 export class Paper {
   faces: Face[] = []
-  detail: Detail
-  constructor(detail: Detail) {
-    this.detail = detail
-  }
   sheet(color: string, points: Point[], twoSided = true) {
     this.faces.push({ color, points, twoSided })
   }

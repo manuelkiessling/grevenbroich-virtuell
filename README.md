@@ -1,47 +1,48 @@
 # Grevenbroich virtuell
 
-Am **Alten Schloss am Grevenbroicher Schlossplatz** beginnt die erste Zeitreise.
-Das Papiermodell basiert auf amtlichen Gebäudegrundrissen, Höhen und Fotografien.
+[Die Grevenbroicher Innenstadt im Browser öffnen](https://manuelkiessling.github.io/grevenbroich-virtuell/)
 
-1. Drehe die Papierplatte oder wähle den Schlosshof und den Südwestgiebel unten links.
-2. **In die Realität** öffnet das **Detailmodell**. Per Doppelklick auf ein
-   Fenster kannst du das Schloss um dieses Detail drehen. Der Regler wechselt
-   zwischen dem frühen Palas und dem heutigen Ensemble. Wähle **Hof** und
-   gehe zuerst zum Palas, dann zurück zum Ensemble. Links wachsen die
-   Fachwerkwände empor, das Dach faltet sich auf und die Kamine folgen.
-   Der Gegenpfeil kehrt die Bewegung auch unterwegs um.
-3. **Foto-3D** zeigt denselben Blick mit den bisherigen Fototexturen. Hier
-   gibt es 19 Zeitpunkte von 1909 bis 2025. Wähle zum Beispiel 2008 und
-   wechsle zwischen den beiden Darstellungen. Jahr, Blickwinkel und Zoom
-   bleiben erhalten. Nur für 2025 liegt ein aus Luftbildern abgeleitetes
-   3D-Mesh vor. Das Infosymbol neben dem Jahr erklärt die Quellen und Annahmen.
-4. **Bildvergleich** zeigt den Giebel 1909 und 2008 und vier Luftbilder zwischen
-   1954 und 2025. Unter **Luftbilder → Papiermodell** lässt sich die nach Norden
-   ausgerichtete Platte auf das Luftbild legen.
+Die Papierstadt reicht vom Bahnhof bis zum Schlossstadion. Die Erft, die
+Straßen und 2.353 Gebäudeobjekte folgen den offenen Geodaten von Geobasis NRW.
 
-Die **Papierstadt** bleibt eine frei gestaltete Testwelt aus 1.000 Varianten der
-Studie **An der Erft**. Über **Zum Schloss** geht es zum real verorteten Schauplatz.
+## Vom Stadtmodell ins Alte Schloss
+
+1. Drehe die Stadt und wähle **Zeitreise · Altes Schloss** oder den orangefarbenen
+   Punkt am Dach. Liegt das Schloss außerhalb des Bildes, führt **Zum Schloss**
+   wieder dorthin.
+2. Die Kamera fliegt zum Schloss. Blickrichtung und Neigung bleiben erhalten.
+   Die Stadt blendet aus. Jetzt lässt sich das Ensemble allein erkunden.
+3. Wähle **Hof** und bewege den Zeitregler vom Ensemble zum Palas und zurück.
+   Die Westflügel wachsen aus dem Boden, Dächer falten sich auf und Kamine
+   folgen. Der Gegenpfeil kehrt die Bewegung auch unterwegs um.
+4. **Foto-3D** eröffnet 19 Zeitstände von 1909 bis 2025. Das Infosymbol neben
+   dem Jahr erklärt die jeweilige Datengrundlage. Das **Detailmodell** hat
+   zwei Bauzustände. Beim Wechsel der Darstellung bleiben Jahr und Blick erhalten.
+5. **Bildvergleich** zeigt den Giebel 1909 und 2008 und vier Luftbilder zwischen
+   1954 und 2025. Unter **Luftbilder → Papiermodell** lässt sich der
+   maßstäbliche Stadtplanausschnitt mit dem Luftbild von 2025 vergleichen.
+6. **Papiermodell** oder Escape führt vom Schloss zur ursprünglichen Stadtansicht
+   zurück. Bei reduzierter Bewegung entfallen die Kamerafahrten.
+
+| Aktion | Bedienung |
+| --- | --- |
+| Drehen und neigen | Ziehen mit einem Finger, Maus oder Pfeiltasten |
+| Zoomen | Mausrad, zwei Finger oder Plus und Minus |
+| Verschieben | Rechte Maustaste, Umschalt und Ziehen oder zwei Finger |
+| Einen Punkt heranholen | Doppelklick |
+| Marktplatz, Bahnhof, Stadtpark, Stadion und Schlossansichten | Ortsauswahl unter der Stadt |
+| Zur Übersicht | Haussymbol oder 0 |
+| Aktiven Renderer, Gebäudezahl und Auflösung prüfen | Infosymbol |
 
 ## Lokal starten
 
-Node.js ab 24 und npm genügen. Der erste Start berechnet das Licht.
+Node.js ab 24 und npm genügen. Die aufbereiteten Stadtdaten sind im Repository
+enthalten. Der erste Start berechnet die Beleuchtung der Schlossmodelle.
 
 ```sh
 npm ci
 npm run dev
 ```
-
-| Aktion | Bedienung |
-| --- | --- |
-| Alle 1.000 Platten einblenden | Rastersymbol oder W |
-| Eine Platte heranholen | Doppelklick in der Übersicht |
-| Drehen und neigen | Ziehen mit einem Finger, Maus oder Pfeiltasten |
-| Zoomen | Mausrad, zwei Finger oder Plus und Minus |
-| Verschieben | Rechte Maustaste, Umschalt und Ziehen oder zwei Finger |
-| Startansicht des jeweiligen Modus | Haussymbol oder 0 |
-| Zeitreise oder Bildvergleich verlassen | Zurück oder Escape |
-| Einzelstudie und Nahansichten | Auswahl unten links |
-| Aktiven Renderer, sichtbare Platten, Detailstufe und Auflösung prüfen | Info-Symbol |
 
 ## Backend und Veröffentlichung
 
@@ -53,21 +54,22 @@ npm start
 Der Server hört standardmäßig auf `127.0.0.1:4173`. `HOST` und `PORT` sind
 konfigurierbar. Die Vorschau unter `npm run dev` nutzt dieselbe Katalog-API.
 Der Build exportiert dieselben JSON-Dokumente nach `dist/api/v1/` für statisches
-Hosting. [Backend und Datenpflege](docs/backend.md) beschreibt den Vertrag,
-[Quellen und Rekonstruktion](docs/schloss.md) erklärt Herkunft und Grenzen der Daten.
+Hosting. GitHub Pages liefert den Inhalt des separaten Branches `gh-pages` aus.
 
 ## Entwicklung
 
-- `npm run check` prüft Typen, Geometrie, Projektion, Weltaufteilung und Datenmodell.
-- `npm run bake` berechnet nach Änderungen am Modell die Lichtatlanten für die drei Stufen der Testwelt und die separate Schlossplatte sowie beide Detailmodelle mit ihren Materialien. Danach die Vorschau neu laden.
-- `npm run build` erzeugt eine statische Seite in `dist/` und prüft die Budgets.
+- `npm run check` prüft Typen, Geometrie, Projektionen, Kamerafahrten und Datenmodell.
+- `npm run bake` berechnet die Lichtatlanten für das Papierschloss sowie beide Detailmodelle mit ihren Materialien.
+- `npm run build` erzeugt die statische Seite in `dist/` und prüft die Größenbudgets.
 - `npm run preview` startet die gebaute Fassung.
-- `npm run profile` vergleicht sechs Kamerafahrten bei fester Auflösung und prüft die Schatten.
-- `npm run bench` testet die gebaute Fassung im Browser mit adaptiver Auflösung.
+- `npm run profile` prüft Bildtreue und Rechenzeit bei fester Auflösung.
+- `npm run bench` testet die gebaute Fassung in Chrome mit CPU und WebGL 2.
 
 Für die beiden letzten Befehle muss lokal Chrome vorhanden sein.
 Mit `CHROME_BIN` lässt sich ein abweichender Pfad angeben.
-[Architektur und Messergebnisse](docs/architektur.md) beschreiben die Grenzen der Studie.
+
+[Stadtdaten und Import](docs/innenstadt.md) · [Architektur](docs/architektur.md) ·
+[Backend und Datenpflege](docs/backend.md) · [Quellen und Rekonstruktion des Schlosses](docs/schloss.md)
 
 Die Seite bezieht alle Daten und Schriften vom eigenen Server. Sie speichert
 keine Einstellungen und sendet keine Messdaten. Die Lizenzen von Fraunces und

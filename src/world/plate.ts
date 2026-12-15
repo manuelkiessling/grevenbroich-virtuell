@@ -1,7 +1,5 @@
 /** World data stays independent of cameras, rendering, and the compressed layout. */
-export type Origin =
-  | { kind: 'study'; note: string }
-  | { kind: 'source'; url: string; license: string; asOf: string; locator: string }
+export type Origin = { kind: 'source'; url: string; license: string; asOf: string; locator: string }
 
 export interface Period {
   from?: number
@@ -30,15 +28,11 @@ export function toModel(plate: Place, east: number, north: number, unitsPerMetre
   return [x + (east - plate.anchor[0]) * unitsPerMetre, y, z - (north - plate.anchor[1]) * unitsPerMetre]
 }
 
-export const study: Place = {
-  id: 'erft-01',
-  title: 'An der Erft',
-  offset: [0, 0, 0],
-  origin: {
-    kind: 'study',
-    note: 'Haus, Brücke und Ufer sind frei gestaltet. Die Szene zeigt keinen bestimmten Ort und keinen historischen Zustand.',
-  },
-}
+export const city = {
+  title: 'Innenstadt',
+  id: 'innenstadt',
+  bounds: [330420, 5661920, 331660, 5663040],
+} as const
 
 export const schlossMap = {
   bounds: [331044, 5662104, 331194, 5662224],
@@ -48,6 +42,7 @@ export const schlossMap = {
 
 export const schloss = {
   id: 'altes-schloss',
+  paper: 'schloss-papier',
   title: 'Altes Schloss',
   anchor: [331117, 5662166],
   unitsPerMetre: 1 / 8,
@@ -59,4 +54,4 @@ export const schloss = {
     locator: 'LoD2 32 331 5662 · DENW32AL0000rrif, DENW32AL0000rrid, DENW32AL0000rrig, DENW32AL0000rriB',
     license: 'Geobasis NRW · dl-de/zero-2-0',
   },
-} satisfies Place
+} satisfies Place & { paper: string }

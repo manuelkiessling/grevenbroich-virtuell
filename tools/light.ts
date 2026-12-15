@@ -55,13 +55,13 @@ export function shadows(
   return { u, v }
 }
 
-export function illuminate(atlas: Atlas, detail: number) {
+export function illuminate(atlas: Atlas) {
   const { width, height, cuts } = atlas
   const energy = new Float32Array(width * height)
-  const size = detail === 2 ? 1536 : 896
+  const size = 1536
   const depth = new Float32Array(size * size)
-  const sky = [16, 26, 54][detail],
-    sun = [10, 18, 38][detail]
+  const sky = 54,
+    sun = 38
   const rng = random(71)
   // Low discrepancy samples over a large window light and the upper hemisphere.
   for (let i = -sun; i < sky; i++) {
@@ -74,44 +74,29 @@ export function illuminate(atlas: Atlas, detail: number) {
     const { u, v } = shadows(atlas, dir, size, depth)
     const scale = i < 0 ? 0.619 / sun : 0.742 / sky
     for (const f of cuts) {
-      const floor = f.color === 'floor'
       const cosine = dot(f.normal, dir)
       if (!f.twoSided && cosine <= 0) continue
       const weight = scale * Math.abs(cosine)
       const bias = Math.min(0.027, 8 / size / Math.max(0.05, Math.abs(cosine)))
-      accumulate(
-        f,
-        { u, v, dir, size, width, depth, energy, rng },
-        weight,
-        bias,
-        detail === 2 ? 0.8 : 0.55,
-        i < 0 ? 0 : floor ? 2.9 : 3.26,
-      )
+      accumulate(f, { u, v, dir, size, width, depth, energy, rng }, weight, bias, 0.8, i < 0 ? 0 : 3.26)
     }
   }
   const result = new Uint8Array(energy.length)
   for (const f of cuts) {
-    const floor = f.color === 'floor'
     const base = 0.111 + 0.077 * (1 - Math.max(f.normal[1], 0))
     for (let j = 0; j < f.h; j++)
       for (let k = 0; k < f.w; k++) {
         const i = (j + f.y) * width + f.x + k
-        const value = floor
-          ? Math.max(0, 0.842 - energy[i]) *
-            Math.min(1, Math.min(j, k, f.h - j - 1, f.w - k - 1) / (0.95 * f.scale))
-          : Math.sqrt(energy[i] + base)
+        const value = Math.sqrt(energy[i] + base)
         const x = (k - 0.5) / f.scale,
           y = (j - 0.5) / f.scale
         const { origin: o, u, v } = f
-        const bend =
-          floor || detail === 0
-            ? 0
-            : crease(
-                f.normal,
-                o[0] + x * u[0] + y * v[0],
-                o[1] + x * u[1] + y * v[1],
-                o[2] + x * u[2] + y * v[2],
-              )
+        const bend = crease(
+          f.normal,
+          o[0] + x * u[0] + y * v[0],
+          o[1] + x * u[1] + y * v[1],
+          o[2] + x * u[2] + y * v[2],
+        )
         result[i] = Math.round(255 * Math.min(1, value * (1 + bend)))
       }
   }

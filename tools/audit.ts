@@ -6,7 +6,7 @@ import { batches } from '../src/architecture/format.ts'
 import { decode } from '../src/real/architecture.ts'
 import { castle } from '../server/data/schloss.ts'
 import { STRIDE } from '../src/render/format.ts'
-import { study, schloss } from '../src/world/plate.ts'
+import { schloss } from '../src/world/plate.ts'
 
 const raw = (file: string) => readFileSync('dist/' + file)
 const size = (file: string) => statSync('dist/' + file).size
@@ -44,32 +44,25 @@ console.log(
   motionScripts,
   'Byte beim ersten animierten Wechsel',
 )
-const budgets = [
-  { id: study.id, d: 0, limit: 210, kib: 180 },
-  { id: study.id, d: 1, limit: 345, kib: 300 },
-  { id: study.id, d: 2, limit: 430, kib: 550 },
-  { id: schloss.id, d: 2, limit: 1200, kib: 650 },
-]
-for (const { id, d, limit, kib } of budgets) {
-  const base = 'generated/' + id + '-' + d
-  const mesh = size(base + '.bin')
-  const texture = raw(base + '.png')
-  const bytes = shell.reduce((sum, f) => sum + size(f), 0) + mesh + texture.length
-  const triangles = mesh / (STRIDE * 4 * 3)
-  console.log(
-    id,
-    'Stufe',
-    d + 1,
-    triangles,
-    'Dreiecke,',
-    Math.round(bytes / 1024),
-    'KiB inkl. Oberfläche und Schriften',
-  )
-  assert.ok(Number.isInteger(triangles) && triangles <= limit)
-  assert.ok(texture.readUInt32BE(16) <= 2048 && texture.readUInt32BE(20) <= 2048)
-  assert.ok(bytes <= kib * 1024, 'Transferbudget der Stufe ' + (d + 1) + ' überschritten')
-}
-
+const base = 'generated/' + schloss.paper
+const mesh = size(base + '.bin')
+const texture = raw(base + '.png')
+const paperBytes = shell.reduce((sum, f) => sum + size(f), 0) + mesh + texture.length
+const triangles = mesh / (STRIDE * 4 * 3)
+console.log(
+  schloss.title,
+  triangles,
+  'Dreiecke',
+  Math.ceil(paperBytes / 1024),
+  'KiB inkl. Oberfläche und Schriften',
+)
+assert.ok(Number.isInteger(triangles) && triangles <= 1200)
+assert.ok(texture.readUInt32BE(16) <= 2048 && texture.readUInt32BE(20) <= 2048)
+assert.ok(paperBytes <= 650 * 1024, 'Budget des Papierschlosses überschritten')
+const cityBytes = readdirSync('dist/innenstadt').reduce((total, f) => total + size('innenstadt/' + f), 0)
+const firstLoad = cityBytes + paperBytes
+console.log('Innenstadt einschließlich Oberfläche und Schloss', Math.ceil(firstLoad / 1024), 'KiB')
+assert.ok(firstLoad <= 2550 * 1024, 'Transferbudget der Innenstadt überschritten')
 for (const { id } of castle.models) {
   const base = 'generated/' + id
   const mesh = raw(base + '.bin')

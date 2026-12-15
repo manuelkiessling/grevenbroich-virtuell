@@ -3,37 +3,27 @@ import { reality } from './reality.ts'
 import { stage } from './render/stage.ts'
 import { controls } from './controls.ts'
 import { views } from './render/camera.ts'
-import { schloss, study } from './world/plate.ts'
+import { crossing } from './crossing.ts'
+import { city, schloss } from './world/plate.ts'
 
 const model = stage(document.querySelector<HTMLCanvasElement>('#model')!)
 const control = controls(model.canvas, model.camera, model.changed)
 const select = document.querySelector('select')!
 const choice = document.querySelector('#choice')!
 const dialog = document.querySelector<HTMLDialogElement>('#help')!
-const jump = reality(model.snapshot, () => select.value)
-const returnPlace = document.querySelector<HTMLButtonElement>('#return-place')!
-returnPlace.addEventListener('click', () => control.go(schloss.title))
+reality(model.snapshot, crossing(model.canvas, model.camera, model.changed, control.stop))
+document.querySelector('#locate')!.addEventListener('click', () => control.go(schloss.title))
 const full = document.querySelector<HTMLButtonElement>('#full')!
 
 for (const name of Object.keys(views)) select.add(new Option(name, name))
+const custom = new Option('Freier Blick')
+custom.disabled = true
+custom.hidden = true
+select.add(custom)
 function selected(name: string) {
   select.value = name
-  const real = !!model.camera.place
-  jump.hidden = !real
-  returnPlace.hidden = real
-  dialog.querySelector<HTMLButtonElement>('.credits')!.hidden = !real
   choice.textContent = name
-  const title = real ? schloss.title : study.title
-  document.title = 'Grevenbroich virtuell · ' + title
-  document
-    .querySelectorAll('#spot .eyebrow, #help .eyebrow')
-    .forEach((tag) => (tag.textContent = real ? 'Stadtmitte · Schlossplatz' : 'Testwelt · 1.000 Platten'))
-  document.querySelector('#about')!.textContent = title
-  document.querySelector('#origin')!.textContent = real
-    ? 'Grundrisse und Dachhöhen nach dem 3D-Gebäudemodell von Geobasis NRW. Fassaden, Bäume und Wege sind aus Fotos und Luftbildern vereinfacht.'
-    : study.origin.kind === 'study'
-      ? '1.000 Varianten der Studie „An der Erft“ bilden eine Testwelt. ' + study.origin.note
-      : ''
+  document.title = 'Grevenbroich virtuell · ' + (name === 'Freier Blick' ? city.title : name)
   model.canvas.setAttribute(
     'aria-label',
     'Papiermodell „' + name + '“. Pfeiltasten zum Drehen, Plus und Minus zum Zoomen.',
