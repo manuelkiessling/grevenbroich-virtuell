@@ -1,13 +1,12 @@
 import './journey.css'
 import { clamp, type Point } from '../math.ts'
-import { raster, type Layer, type Orbit } from './render.ts'
+import { raster, bounds, defaultDistance, travelOrbit, type Layer, type Orbit } from './render.ts'
 import { gpu } from './gpu.ts'
 import { focus } from './focus.ts'
 import { model } from './architecture.ts'
-import { survey } from './assets.ts'
+import { navigation, panGround } from '../navigation.ts'
 import type { PlaceDetails } from '../domain/catalog.ts'
 import type { Scene, Transition } from './transition.ts'
-import { reconstruct } from './history.ts'
 
 const poses: Record<string, () => Orbit> = {
   home: () => ({ yaw: -0.43, tilt: 0.34, zoom: 1.03, center: [-5, 6.1, 2] }),
@@ -17,13 +16,10 @@ const poses: Record<string, () => Orbit> = {
 }
 
 export function preload(place: PlaceDetails) {
-  const latest = place.moments.at(-1)!
-  const building = place.models.find((m) => m.years.includes(latest.year))
-  return building ? model(building.id) : undefined
+  return model(place.models.at(-1)!.id)
 }
 
 export function travel(place: PlaceDetails) {
-  const years = place.moments.map((m) => m.year)
   const dialog = document.querySelector<HTMLDialogElement>('#journey')!
   const get = (id: string) => dialog.querySelector<HTMLElement>('#' + id)!
   let canvas = dialog.querySelector<HTMLCanvasElement>('#live')!
@@ -76,7 +72,7 @@ export function travel(place: PlaceDetails) {
     if (animation && !reduced.matches) {
       const frame = animation.frame(now)
       if (!frame.done) {
-        const scale = Math.min(1.5, Math.sqrt((accelerated ? 780000 : detailed ? 188000 : 255000) / (w * h)))
+        const scale = Math.min(1.5, Math.sqrt((accelerated ? 780000 : 188000) / (w * h)))
         motion!.paint(
           canvas,
           overlay,
@@ -106,11 +102,8 @@ export function travel(place: PlaceDetails) {
       arrival = 0
       coarse = false
     }
-    const movingPixels = accelerated ? 800000 : detailed ? 165000 : 205000
-    const scale = Math.min(
-      detailed && !coarse ? 2 : 1.55,
-      Math.sqrt((coarse ? movingPixels : 2200000) / (w * h)),
-    )
+    const movingPixels = accelerated ? 800000 : 165000
+    const scale = Math.min(coarse ? 1.55 : 2, Math.sqrt((coarse ? movingPixels : 2200000) / (w * h)))
     draw(
       layers,
       entering ? { ...orbit, perspective: 0.15 + 0.85 * t * t * (3 - 2 * t) } : orbit,
@@ -145,20 +138,25 @@ export function travel(place: PlaceDetails) {
     orbit.yaw += x
     orbit.tilt = clamp(orbit.tilt + y, 0.035, Math.PI / 2)
   }
+  const pixels = () => orbit.zoom * Math.min(canvas.clientWidth / 75, canvas.clientHeight / 54)
   function pan(dx: number, dy: number) {
-    const scale = orbit.zoom * Math.min(canvas.clientWidth / 75, canvas.clientHeight / 54)
-    const x = dx / scale,
-      z = (dy * Math.sin(orbit.tilt)) / scale
-    // Drag in the image plane, also along the façade at street level.
+    const scale = pixels()
+    // Mouse drags track the façade. Forward motion is a separate dolly.
     orbit.center[1] = clamp(orbit.center[1] + (dy * Math.cos(orbit.tilt)) / scale, 0, 20)
-    const c = Math.cos(orbit.yaw),
-      s = Math.sin(orbit.yaw)
-    orbit.center[0] = clamp(orbit.center[0] - x * c - z * s, -28, 22)
-    orbit.center[2] = clamp(orbit.center[2] + x * s - z * c, -19, 23)
-  }
-  function zoom(ratio: number) {
-    orbit.zoom = clamp(orbit.zoom * ratio, 0.73, 5.2)
+    orbit.center = panGround(
+      orbit.center,
+      orbit.yaw,
+      -dx / scale,
+      (dy * Math.sin(orbit.tilt)) / scale,
+      bounds,
+    )
     changed()
+  }
+  function zoom(ratio: number, x = 0, y = 0) {
+    const from = orbit.zoom
+    orbit.zoom = clamp(from * ratio, 0.73, 5.2)
+    const delta = 1 - orbit.zoom / from
+    pan(delta * x, delta * y)
   }
   function pose(name: string) {
     fly(poses[name]())
@@ -173,55 +171,41 @@ export function travel(place: PlaceDetails) {
     function step(time: number) {
       const f = fast ? 1 : clamp((time - start) / 580, 0, 1)
       const t = f * f * (3 - 2 * f)
-      orbit = {
-        yaw: from.yaw + turn * t,
-        tilt: from.tilt + (to.tilt - from.tilt) * t,
-        zoom: from.zoom + (to.zoom - from.zoom) * t,
-        center: from.center.map((v, i) => v + (to.center[i] - v) * t) as Point,
-      }
+      orbit =
+        f === 1
+          ? to
+          : {
+              yaw: from.yaw + turn * t,
+              distance: (from.distance ?? defaultDistance) * (1 - t) + (to.distance ?? defaultDistance) * t,
+              tilt: from.tilt + (to.tilt - from.tilt) * t,
+              zoom: from.zoom + (to.zoom - from.zoom) * t,
+              center: from.center.map((v, i) => v + (to.center[i] - v) * t) as Point,
+            }
       changed()
       if (f < 1) flight = requestAnimationFrame(step)
     }
     flight = requestAnimationFrame(step)
   }
-  const pointers = new Map<number, [number, number]>()
-  canvas.onpointerdown = (e) => {
-    cancelAnimationFrame(flight)
-    canvas.setPointerCapture(e.pointerId)
-    pointers.set(e.pointerId, [e.clientX, e.clientY])
-  }
-  canvas.onpointermove = (e) => {
-    const prev = pointers.get(e.pointerId)
-    if (!prev) return
-    const x = e.clientX,
-      y = e.clientY,
-      dx = x - prev[0],
-      dy = y - prev[1]
-    pointers.set(e.pointerId, [x, y])
-    if (pointers.size === 2) {
-      const [a, b] = [...pointers].find(([id]) => id !== e.pointerId)![1]
-      const dist = Math.hypot(a - prev[0], b - prev[1])
-      if (dist > 5) zoom(Math.hypot(x - a, y - b) / dist)
-      pan(dx / 2, dy / 2)
-    } else if (e.shiftKey || e.buttons > 1) pan(dx, dy)
-    else rotate(-dx * 0.008, dy * 0.007)
-    changed()
-  }
-  canvas.onlostpointercapture =
-    canvas.onpointerup =
-    canvas.onpointercancel =
-      (e: PointerEvent) => pointers.delete(e.pointerId)
+  const stop = navigation(canvas, {
+    enabled: () =>
+      dialog.open && !document.querySelector('dialog[open]:not(#journey)') && !dialog.closest('[inert]'),
+    travel(right, forward) {
+      travelOrbit(orbit, right, forward, canvas.clientWidth, canvas.clientHeight)
+      changed()
+    },
+    pan,
+    zoom,
+    rotate(x, y) {
+      rotate(x, y)
+      changed()
+    },
+    stopFlight: () => cancelAnimationFrame(flight),
+  })
   canvas.ondblclick = (e) => {
     if (animation || canvas.dataset.state === 'loading') return
     const rect = canvas.getBoundingClientRect()
     const to = focus(layers, orbit, rect.width, rect.height, e.clientX - rect.left, e.clientY - rect.top)
     if (to) fly(to)
-  }
-  canvas.oncontextmenu = (e) => e.preventDefault()
-  canvas.onwheel = (e) => {
-    e.preventDefault()
-    cancelAnimationFrame(flight)
-    zoom(Math.exp(-clamp(e.deltaY * (e.deltaMode === 0 ? 0.0015 : 0.045), -0.5, 0.5)))
   }
   get('near').onclick = () => {
     cancelAnimationFrame(flight)
@@ -237,10 +221,6 @@ export function travel(place: PlaceDetails) {
   dialog.onkeydown = (e) => {
     if (e.target === slider || e.altKey || e.metaKey || e.ctrlKey) return
     const keys: Record<string, () => void> = {
-      ArrowLeft: () => rotate(-0.16, 0),
-      ArrowRight: () => rotate(0.16, 0),
-      ArrowUp: () => rotate(0, 0.1),
-      ArrowDown: () => rotate(0, -0.1),
       '+': () => zoom(1.2),
       '-': () => zoom(1 / 1.2),
       '0': () => pose('home'),
@@ -251,77 +231,37 @@ export function travel(place: PlaceDetails) {
     keys[e.key]()
     changed()
   }
-  let detailed = true
-  let selected = years[years.length - 1]
-  let last = 0
-  function timeline(detail: boolean) {
-    detailed = detail
-    const labels = detail ? place.models.map((m) => m.title) : years.map(String)
-    last = labels.length - 1
-    slider.max = String(last)
-    slider.setAttribute('aria-label', detail ? 'Bauzustand' : 'Aufnahmejahr')
-    for (const [id, title] of [
-      ['earlier', detail ? 'Früherer Bauzustand' : 'Frühere Aufnahme'],
-      ['later', detail ? 'Späterer Bauzustand' : 'Spätere Aufnahme'],
-    ]) {
-      const button = get(id)
-      button.title = title
-      button.setAttribute('aria-label', button.title)
+  const last = place.models.length - 1
+  slider.max = String(last)
+  for (const [i, building] of place.models.entries()) {
+    ticks.append(document.createElement('i'))
+    if (i % Math.max(1, Math.ceil(last / 3)) === 0 || i === last) {
+      const label = document.createElement('span')
+      label.style.left = (100 * i) / (last || 1) + '%'
+      label.textContent = building.title
+      get('stops').append(label)
     }
-    get('detail-view').setAttribute('aria-pressed', String(detail))
-    get('photo-view').setAttribute('aria-pressed', String(!detail))
-    ticks.replaceChildren()
-    get('stops').replaceChildren()
-    for (const [i, y] of labels.entries()) {
-      ticks.append(document.createElement('i'))
-      if (i % Math.max(1, Math.ceil(last / 3)) === 0 || i === last) {
-        const label = document.createElement('span')
-        label.style.left = (100 * i) / (last || 1) + '%'
-        label.textContent = y
-        get('stops').append(label)
-      }
-    }
-    // Preserve the actual comparison year on round trips, even when several
-    // photographs share one model. Only moving to another era selects its anchor.
-    return visit(
-      detail ? place.models.findIndex((m) => m.years.includes(selected)) : years.indexOf(selected),
-      false,
-    )
   }
-  get('detail-view').onclick = () => timeline(true)
-  get('photo-view').onclick = () => timeline(false)
-  async function visit(index: number, timeChange = true) {
+  async function visit(index: number) {
     arrival = 0
     const current = ++version
     pending = true
-    const building = detailed ? place.models[index] : undefined
-    if (building) {
-      if (!building.years.includes(selected)) selected = building.year
-      dialog.dataset.model = building.id
-    } else {
-      selected = years[index]
-      delete dialog.dataset.model
-    }
-    const moment = place.moments[years.indexOf(selected)]
-    const { year } = moment
+    const building = place.models[index]
+    const { id: key, year, title, provenance } = building
+    dialog.dataset.model = key
     slider.value = String(index)
     canvas.dataset.state = 'loading'
-    slider.setAttribute('aria-valuetext', building?.title ?? String(year))
+    slider.setAttribute('aria-valuetext', year + ' · ' + title)
     dialog.style.setProperty('--pos', (index / (last || 1)) * 100 + '%')
     get('date').textContent = String(year)
-    get('quality').textContent = building
-      ? 'Modell · ' + building.title
-      : moment.kind === 'survey'
-        ? '3D-Aufnahme'
-        : 'Rekonstruktion'
-    get('provenance').textContent = building?.provenance ?? moment.provenance
+    get('quality').textContent = 'Modell · ' + title
+    get('provenance').textContent = provenance
     for (const [id, disabled] of [
       ['earlier', index === 0],
       ['later', index === last],
     ] as const)
       get(id).toggleAttribute('disabled', disabled)
-    const key = building?.id ?? 'photo-' + year
-    const animate = timeChange && scene && !reduced.matches && key !== scene.key
+    const animate = scene && !reduced.matches && key !== scene.key
     // Keep the last complete view visible on a cold fetch. A fast reversal
     // uses the current pose and the same two immutable endpoint scenes.
     const flip = animate && animation && (animation.from.key === key || animation.to.key === key)
@@ -341,38 +281,22 @@ export function travel(place: PlaceDetails) {
         nextAnimation = animation
       } else {
         const [data, engine] = await Promise.all([
-          building
-            ? model(building.id)
-            : moment.kind === 'survey'
-              ? survey(place, moment)
-              : reconstruct(place, moment),
+          model(key),
           animate ? import('./transition.ts') : undefined,
         ])
         if (current !== version) return
-        const epoch = place.models.find((m) => m.years.includes(year))
-        next = { key, index, layers: data, epoch: epoch?.id }
-        if (!building && moment.kind === 'survey' && epoch) {
-          const nearest = place.moments
-            .filter((m) => m.kind === 'reconstruction' && epoch.years.includes(m.year))
-            .sort((a, b) => Math.abs(a.year - year) - Math.abs(b.year - year))[0]
-          if (nearest?.kind === 'reconstruction') next.proxy = () => reconstruct(place, nearest)
-        }
+        next = { key, index, layers: data }
         if (engine && scene) {
           motion = engine
-          nextAnimation = await motion.transition(scene, next)
+          nextAnimation = motion.transition(scene, next)
         }
-        if (current !== version) return
       }
       pending = false
       scene = next
       layers = next.layers
       animation = nextAnimation
-      get('horizon').style.backgroundImage = building
-        ? ''
-        : 'url("' + layers[layers.length - 1].image.src + '")'
-      dialog.dataset.era = building ? 'color' : year === 1909 ? 'sepia' : year < 1998 ? 'mono' : 'color'
       canvas.dataset.year = String(year)
-      canvas.dataset.view = building?.id ?? 'photo'
+      canvas.dataset.view = key
       canvas.dataset.state = 'loading'
       status.hidden = true
       changed()
@@ -393,8 +317,7 @@ export function travel(place: PlaceDetails) {
   get('later').onclick = () => visit(slider.valueAsNumber + 1)
   dialog.addEventListener('close', () => {
     version++
-    pointers.clear()
-    cancelAnimationFrame(flight)
+    stop()
     clearTimeout(timer)
     layers = []
     scene = undefined
@@ -407,9 +330,7 @@ export function travel(place: PlaceDetails) {
   return async (pose: Orbit) => {
     dialog.showModal()
     orbit = pose
-    selected = years[years.length - 1]
-    get('technique').hidden = !place.models.length
-    await timeline(!!place.models.length)
+    await visit(last)
     arrival = reduced.matches ? 0 : performance.now()
     await new Promise(requestAnimationFrame)
   }

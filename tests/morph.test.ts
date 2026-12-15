@@ -84,14 +84,11 @@ test('Neue Fenster, Flügel und Portale bewegen sich unabhängig am unverändert
   assert.deepEqual([...frame], [...shutter])
   assert.equal(door[10], 1)
 })
-test('Richtungswechsel ist sprungfrei und driftet auch bei Wiederholung nicht', async () => {
+test('Richtungswechsel ist sprungfrei und driftet auch bei Wiederholung nicht', () => {
   const a = workshop(),
     b = workshop('halle')
   const original = b.map((l) => l.vertices.slice())
-  const plan = await transition(
-    { key: 'a', index: 2, layers: a },
-    { key: 'b', index: 8, layers: [...a, ...b] },
-  )
+  const plan = transition({ key: 'a', index: 2, layers: a }, { key: 'b', index: 8, layers: [...a, ...b] })
   const moving = (ms: number) =>
     plan
       .frame(ms)
@@ -139,29 +136,10 @@ test('Flachdach, einzelnes neues Dach und fehlendes Dach haben endliche Zwischen
   plan.sample(1)
   assert.deepEqual(lid.vertices, flat.vertices)
 })
-test('Bildwechsel, unsegmentierter Scan und fehlende Ersatzgeometrie', async () => {
-  const a = workshop(),
-    b = [...a, ...workshop('halle')]
-  const past = { key: 'früher', index: 0, epoch: 'a', layers: a }
-  const recent = { key: 'später', index: 1, epoch: 'b', layers: b }
-  const scan = {
-    key: 'scan',
-    index: 2,
-    epoch: 'b',
-    layers: [{ ...a[0], ranges: undefined }],
-    proxy: async () => b,
-  }
-  const same = await transition(recent, scan)
-  const mixed = await transition(past, scan)
-  assert.equal(mixed.duration, same.duration + (await transition(past, recent)).duration)
-  assert.ok(mixed.frame(0).layers.some((l) => l.dynamic))
-  assert.equal(mixed.frame(mixed.duration).layers.at(-1)!.vertices, scan.layers[0].vertices)
-  const fallback = await transition(past, {
-    ...scan,
-    proxy: async () => {
-      throw Error('offline')
-    },
-  })
-  assert.equal(fallback.duration, same.duration)
-  assert.ok(fallback.frame(0).layers.every((l) => !l.dynamic))
+test('Gleiche Bauteile wechseln nur Licht und Material', () => {
+  const shells = workshop()
+  const plan = transition({ key: 'a', index: 0, layers: shells }, { key: 'b', index: 1, layers: workshop() })
+  assert.ok(plan.frame(0).layers.every((l) => !l.dynamic))
+  assert.equal(plan.frame(plan.duration / 2).mix, 0.5)
+  assert.equal(plan.frame(plan.duration).done, true)
 })

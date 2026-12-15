@@ -5,7 +5,7 @@ import { Paper } from './paper.ts'
 import { tree } from './scene.ts'
 
 // Hand-reduced CityGML ground rings and ridge lines. Metres east and south
-// of E 331128, N 5662182, heights over a common courtyard datum (+51 m).
+// of E 331128, N 5662182, heights over a common courtyard datum (+51.5 m).
 
 const scale = schloss.unitsPerMetre
 export function point([e, s]: Plan, h = 0): Point {

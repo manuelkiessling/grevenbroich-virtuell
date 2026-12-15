@@ -37,12 +37,7 @@ export function reality(
       place.sources.find((s) => s.id === id)!,
     )
   }
-  dialog.querySelector('.credits')!.addEventListener('click', () =>
-    credits(
-      undefined,
-      choices().map((s) => s.id),
-    ),
-  )
+  dialog.querySelector('.credits')!.addEventListener('click', () => credits(choices().map((s) => s.id)))
   function split(value: number) {
     input.value = String(value)
     photos.style.setProperty('--split', value + '%')
@@ -150,11 +145,7 @@ export function reality(
   document
     .querySelector('#evidence')!
     .addEventListener('click', () =>
-      credits(
-        Number(document.querySelector('#date')!.textContent),
-        undefined,
-        document.querySelector<HTMLElement>('#journey')!.dataset.model,
-      ),
+      credits(undefined, document.querySelector<HTMLElement>('#journey')!.dataset.model),
     )
   document.querySelector('#compare-photos')!.addEventListener('click', () => {
     dialog.showModal()

@@ -63,11 +63,90 @@ async function checkTransition(page: Page) {
   console.log('Zeitwechsel mit Umkehr und Abbruch', await live.getAttribute('data-renderer'))
 }
 
+async function checkNavigation(page: Page) {
+  const button = page.locator('#jump')
+  const position = async () => {
+    await afterPaint(page)
+    const { x, y } = (await page.locator('#portal').boundingBox())!
+    return [x, y]
+  }
+  const center = await position()
+  const size = async () => (await button.boundingBox())!.width
+  const diameter = await size()
+  assert.ok(diameter < 30 && !(await button.locator('.caption').isVisible()))
+  assert.ok((await page.locator('#pin').boundingBox())!.width >= 44)
+  const tap = async (key: string) => {
+    await page.evaluate((key) => {
+      for (const type of ['keydown', 'keyup'])
+        window.dispatchEvent(new KeyboardEvent(type, { key, cancelable: true }))
+    }, key)
+    return position()
+  }
+  const [x, y] = center
+  const next = await tap('w')
+  assert.ok(next[0] > x && next[1] > y)
+  assert.ok(
+    Math.abs((next[0] - 512) / (x - 512) - (next[1] - 360) / (y - 360)) < 0.001,
+    'Fahrt verschiebt die Blickachse',
+  )
+  assert.deepEqual(await tap('ArrowDown'), center)
+  assert.deepEqual(await tap('ArrowUp'), next)
+  assert.deepEqual(await tap('S'), center)
+  const left = await tap('ArrowLeft')
+  assert.equal(left[1], y)
+  assert.equal(left[0], x + 16)
+  assert.deepEqual(await tap('d'), center)
+  assert.deepEqual(await tap('a'), left)
+  assert.deepEqual(await tap('ArrowRight'), center)
+  await page.keyboard.down('d')
+  await page.waitForTimeout(230)
+  await page.keyboard.up('d')
+  const held = await position()
+  assert.ok(held[0] < x - 18)
+  await waitForModel(page)
+  assert.deepEqual(await position(), held)
+  await page.keyboard.press('0')
+  await position()
+  await page.mouse.move(380, 310)
+  await page.mouse.down()
+  await page.mouse.move(415, 325)
+  await page.mouse.up()
+  assert.deepEqual(await position(), [x + 35, y + 15])
+  const modifier = (await page.locator('#orbit-key').textContent()) === '⌘' ? 'Meta' : 'Control'
+  await page.keyboard.down(modifier)
+  await page.mouse.down()
+  await page.mouse.move(415, 360)
+  await page.mouse.up()
+  await page.keyboard.up(modifier)
+  const rotated = await position()
+  assert.equal(rotated[0], x + 35)
+  assert.notEqual(rotated[1], y + 50)
+  await page.keyboard.press('0')
+  await position()
+  await page.mouse.move(x, y)
+  const wheel = async (value: number) => {
+    await page.mouse.wheel(0, value)
+    await afterPaint(page)
+    await waitForModel(page)
+    return size()
+  }
+  for (let i = 0; i < 5; i++) await wheel(-208)
+  const large = await size()
+  assert.ok(large > diameter && large <= 44)
+  assert.ok((await wheel(-120)) > 170)
+  assert.ok(await button.locator('.caption').isVisible())
+  assert.ok((await wheel(120)) <= 44)
+  await page.keyboard.press('0')
+  await position()
+  await waitForModel(page)
+  console.log('Kamerafahrt, Seitwärtsbewegung, Ziehen und Zoomschwelle geprüft')
+}
+
 async function checkSchloss(page: Page, requests: Set<string>) {
   const model = page.locator('#model')
   assert.equal(await model.getAttribute('data-scene'), 'innenstadt')
   assert.equal(requests.size, 0, 'Fotos zu früh geladen')
-  await page.keyboard.press('ArrowLeft')
+  await page.locator('[data-action=left]').click()
   await page.mouse.move(512, 360)
   await page.mouse.wheel(0, -126)
   await afterPaint(page)
@@ -112,49 +191,39 @@ async function checkSchloss(page: Page, requests: Set<string>) {
   await time.press('End')
   await still('castle', 2025)
   assert.equal(requests.size, 0, 'Das historische Modell lädt Fotos')
-  await page.locator('#photo-view').click()
-  await still('photo', 2025)
-  assert.equal(await page.locator('#quality').textContent(), '3D-Aufnahme')
-  const surveyImage = await snapshot('survey')
-  assert.ok(!surveyImage.equals(detailed))
-  await page.locator('#detail-view').click()
-  await still('castle', 2025)
-  assert.ok((await snapshot('same-view')).equals(detailed), 'Blickwinkel beim Vergleich verändert')
-  await page.locator('#photo-view').click()
-  await still('photo', 2025)
+  assert.ok((await snapshot('same-view')).equals(detailed), 'Blickwinkel beim Zeitwechsel verändert')
   await live.dblclick({ position: { x: 512, y: 360 } })
   await afterPaint(page)
-  await still('photo', 2025)
-  assert.ok(!(await snapshot('focus')).equals(surveyImage), 'Doppelklick ohne Wirkung')
-  await page.locator('[data-pose=south]').click()
+  await still('castle', 2025)
+  assert.ok(!(await snapshot('focus')).equals(detailed), 'Doppelklick ohne Wirkung')
+  await page.locator('[data-pose=above]').click()
   await afterPaint(page)
-  await still('photo', 2025)
-  const years = await page.evaluate(
-    async () => (await (await fetch('./api/v1/places.json')).json())[0].years as number[],
+  await still('castle', 2025)
+  await live.focus()
+  const above = await snapshot('above')
+  const flightStep = async (key: string) =>
+    live.evaluate((el, key) => {
+      for (const type of ['keydown', 'keyup'])
+        el.dispatchEvent(new KeyboardEvent(type, { bubbles: true, key, cancelable: true }))
+    }, key)
+  await flightStep('w')
+  await afterPaint(page)
+  await still('castle', 2025)
+  assert.ok(!(await snapshot('closer')).equals(above), 'Fahrt in der Draufsicht fehlt')
+  await flightStep('ArrowDown')
+  await afterPaint(page)
+  await still('castle', 2025)
+  const returned = PNG.sync.read(await snapshot('above-again')).data
+  // SwiftShader can round displayed colour channels one code value either
+  // way on successive frames. CPU results must match exactly.
+  const rounding = (await live.getAttribute('data-renderer')) === 'CPU' ? 0 : 1
+  assert.ok(
+    PNG.sync.read(above).data.every((c, i) => Math.abs(c - returned[i]) <= rounding),
+    'Rückfahrt verändert das Ziel',
   )
-  if ((await model.getAttribute('data-renderer')) === 'CPU') {
-    for (const [index, year] of years.entries()) {
-      await time.evaluate((el: HTMLInputElement, value) => {
-        el.value = String(value)
-        el.dispatchEvent(new Event('input'))
-      }, index)
-      await page.waitForSelector('#live[data-year="' + year + '"][data-state="still"]')
-      assert.equal(await page.locator('#date').textContent(), String(year))
-    }
-    await time.press('ArrowLeft')
-    const year = years[years.length - 2]
-    await still('photo', year)
-    await page.locator('#detail-view').click()
-    await still('castle', year)
-    await page.locator('#photo-view').click()
-    await still('photo', year)
-    console.log('Zeitreise', years.length, 'Zeitstände und beide Detailmodelle geladen')
-  }
-  await time.press('Home')
-  await page.waitForSelector('#live[data-year="1909"][data-state="still"]')
-  await page.locator('#evidence').click()
-  assert.match((await page.locator('#records').textContent())!, /Quedenfeldt/)
-  await page.keyboard.press('Escape')
+  await time.press('ArrowLeft')
+  await still('palas', 1909)
+  assert.equal(requests.size, 0)
   await live.press('ArrowLeft')
   await page.locator('[data-pose=court]').click()
   await time.press('End')
@@ -217,7 +286,7 @@ async function spin(page: Page) {
     const tick = () => new Promise<number>((resolve) => requestAnimationFrame(resolve))
     let previous = await tick()
     for (let i = 0; i < 80; i++) {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+      document.querySelector<HTMLButtonElement>('[data-action=right]')!.click()
       const time = await tick()
       if (i >= 16) {
         samples.push(time - previous)
@@ -294,6 +363,7 @@ try {
         await afterPaint(page)
         assert.equal(await page.locator('#journey').isVisible(), false)
       }
+      if (cpu) await checkNavigation(page)
       await checkSchloss(page, photos)
       const image = PNG.sync.read(await page.screenshot())
       let red = 0

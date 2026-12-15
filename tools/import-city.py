@@ -13,7 +13,8 @@ from lxml import etree
 import mapbox_earcut as earcut
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
-from shapely import Polygon, Point, box, STRtree
+from shapely import Polygon, Point, box, STRtree, LineString
+from terrain import Terrain, pieces, ground
 
 OUT = Path("public/innenstadt")
 CACHE = Path(sys.argv[1] if len(sys.argv) > 1 else "node_modules/.cache/grevenbroich/nrw")
@@ -53,7 +54,9 @@ def color(tone, light=1):
     return tuple(min(255, round(int(tone[i : i + 2], 16) * light)) for i in [0, 2, 4])
 
 
-# Spatial batches, decimetre fractions, per-face paper and per-corner print UV.
+terrain = Terrain(source, (WEST, SOUTH, EAST, NORTH), (X, Z))
+
+# Group solid-colour paper by location. UVs only modulate the light on folds.
 groups = defaultdict(bytearray)
 limits = {}
 
@@ -73,10 +76,17 @@ def emit(cell, rgb, poly, uv=None):
         group.extend(struct.pack("<hhhBB", a, b, c, u, v))
 
 
-def surface(cell, rgb, p, coords, tex=None):
+def surface(cell, rgb, p, coords):
     # Triangulate in the plane of the face, preserving slope and cutouts.
     if len(p) < 3:
         return
+    # Cut a piece out of the same creased stock for each face. Use local
+    # metre coordinates to keep the bend width independent of house size.
+    us, vs = zip(*coords)
+    scale = min(8, 248 / max(0.01, max(us) - min(us), max(vs) - min(vs)))
+    u0 = (abs(p[0][0] * 31) % 1) * (248 - scale * (max(us) - min(us)))
+    v0 = (abs(p[0][2] * 19) % 1) * (248 - scale * (max(vs) - min(vs)))
+    tex = [(3 + round(u0 + (u - min(us)) * scale), 3 + round(v0 + (v - min(vs)) * scale)) for u, v in coords]
     if len(p) == 4:
         a, b, c, d = coords
 
@@ -89,14 +99,12 @@ def surface(cell, rgb, p, coords, tex=None):
     for tri in earcut.triangulate_float64(
         np.array(coords, dtype="float64"), np.array([len(p)], dtype="uint32")
     ).reshape(-1, 3):
-        emit(cell, rgb, [p[j] for j in tri], None if tex is None else [tex[j] for j in tri])
+        emit(cell, rgb, [p[j] for j in tri], [tex[j] for j in tri])
 
 
-# Print the street plan directly from the land use polygons.
+# The only ground texture is a monochrome light map. All land use is geometry.
 S = 2.5
 size = round((EAST - WEST) * S), round((NORTH - SOUTH) * S)
-ground = Image.new("RGB", size, "#d7dc92")
-draw = ImageDraw.Draw(ground)
 
 
 def xy(p):
@@ -105,10 +113,6 @@ def xy(p):
 
 def shape(d, path, fill):
     d.polygon([xy(p) for p in path], fill=fill)
-
-
-def line(path, tone, w):
-    draw.line([xy(p) for p in path], fill="#" + tone, width=round(w * S), joint="curve")
 
 
 def land(k, b):
@@ -135,19 +139,6 @@ def land(k, b):
     }.get(k, "field")
 
 
-colors = {
-    "bed": "aec86a",
-    "field": "c6d679",
-    "town": "ecd5a2",
-    "garden": "cfd98e",
-    "park": "a9c962",
-    "wood": "8bb65a",
-    "tracks": "d6bc92",
-    "water": "51acb7",
-    "street": "e7ccab",
-    "path": "ffe9bd",
-    "square": "f1d29e",
-}
 plots = []
 for obj, coord in survey("Nutzung"):
     poly = Polygon(coord[0], coord[1:])
@@ -155,33 +146,8 @@ for obj, coord in survey("Nutzung"):
         continue
     k = land(obj.findtext("{*}nutzart"), obj.findtext("{*}bez"))
     plots.append((k, poly, coord))
-for k, poly, coord in sorted(plots, key=lambda t: -t[1].area):
-    shape(draw, coord[0], "#" + colors[k])
-    if k == "street":
-        line(coord[0], "caa578", 1.25)
-        inset = poly.buffer(-1.85)
-        for part in getattr(inset, "geoms", [inset]):
-            if not part.is_empty:
-                shape(draw, part.exterior.coords, "#fff0cc")
-    if k == "path":
-        line(coord[0], "d7bc85", 0.6)
-    if k == "water":
-        for w, tone in [(4, "809453"), (2.6, "f8df98"), (1.7, "328293")]:
-            line(coord[0], tone, w)
-        for _ in range(round(min(poly.area, 45000) / 56)):
-            a, b, c, d = poly.bounds
-            p = Point(rng.uniform(a, c), rng.uniform(b, d))
-            if poly.contains(p):
-                x, y = xy((p.x, p.y))
-                draw.line((x - 3, y, x + 4, y), fill="#a8e1cf", width=2)
-for _, coord in survey("AX_Gleis"):
-    for path in coord:
-        line(path, "9c8165", 2.4)
-        line(path, "f0d7aa", 1.25)
-for obj, coord in survey("AX_BauwerkImVerkehrsbereich"):
-    if obj.findtext("{*}bauwerksfunktion") == "1800":
-        shape(draw, coord[0], "#f6d29a")
-        line(coord[0], "b17750", 0.9)
+rails = [LineString(path) for _, lines in survey("AX_Gleis") for path in lines]
+sports = []
 
 
 def stadium(foot):
@@ -195,31 +161,21 @@ def stadium(foot):
     def point(u, v):
         return foot.centroid.x + ux * u - uy * v, foot.centroid.y + uy * u + ux * v
 
-    for r, t in [
-        (39, "cc7850"),
-        (37, "f6d59a"),
-        (36.5, "cf704d"),
-        (34, "ecad73"),
-        (33.5, "ce734a"),
-        (31, "85b953"),
-    ]:
-        shape(
-            draw,
+    def oval(r):
+        return Polygon(
             [
-                point((42 if cos(i * pi / 40) >= 0 else -42) + r * cos(i * pi / 40), r * sin(i * pi / 40))
-                for i in range(80)
-            ],
-            "#" + t,
+                point((42 if cos(i * pi / 24) >= 0 else -42) + r * cos(i * pi / 24), r * sin(i * pi / 24))
+                for i in range(48)
+            ]
         )
-    for i in range(-5, 5, 2):
-        shape(
-            draw,
-            [point(u, v) for u, v in [(10 * i, -30), (10 * i + 10, -30), (10 * i + 10, 30), (10 * i, 30)]],
-            "#9bc455",
-        )
-    line([point(u, v) for u, v in [(-50, -29), (50, -29), (50, 29), (-50, 29), (-50, -29)]], "fff2cb", 0.8)
-    line([point(0, -29), point(0, 29)], "fff2cb", 0.8)
-    line([point(9 * cos(i * pi / 16), 9 * sin(i * pi / 16)) for i in range(33)], "fff2cb", 0.8)
+
+    sports.extend([("track", oval(39)), ("pitch", oval(31))])
+    # Thin strips of ivory card for the boundary, midfield and centre circle.
+    outline = LineString([point(u, v) for u, v in [(-50, -29), (50, -29), (50, 29), (-50, 29), (-50, -29)]])
+    middle = LineString([point(0, -29), point(0, 29)])
+    circle = Point(point(0, 0)).buffer(9, quad_segs=8).boundary
+    strips = outline.buffer(0.35, join_style="mitre").union(middle.buffer(0.35)).union(circle.buffer(0.35))
+    sports.append(("line", strips))
 
 
 shadow = Image.new("L", size)
@@ -263,6 +219,11 @@ def building(b):
         stadium(field)
         return
     base = footprint[:, 2].min()
+    samples = terrain.sample([(e - X, Z - n) for e, n, _ in footprint])
+    elevation = float(np.median(samples))
+    # A single level for the whole building keeps roof pitches and wall
+    # proportions. Tuck a short plinth below the lowest contact with land.
+    foot = float(samples.min()) - 0.38
     area = 0
     for ring in floors:
         poly = Polygon(ring[:, :2])
@@ -318,6 +279,7 @@ def building(b):
             cast(p)
             if ident in castle:
                 continue
+            p = [(x, foot if y < 0.01 and typ == "WallSurface" else y + elevation, z) for x, y, z in p]
             # Newell normal stays stable even with collinear vertices.
             nx = ny = nz = 0
             for (a, y, c), (d, e, f) in zip(p, p[1:] + p[:1]):
@@ -341,17 +303,7 @@ def building(b):
                     continue
                 along = [(x * nz - z * nx) / d for x, y, z in p]
                 coords = list(zip(along, [y for x, y, z in p]))
-                w = max(along) - min(along)
-                h = max(a[1] for a in p)
-                tex = None
-                if w > 3 and h > 3.5 and area > 25:
-                    m = min(15, max(1, round(w / 3.6)))
-                    n = min(11, max(1, round(h / (6 if church else 3.32))))
-                    tex = [
-                        (round(1 + (u - min(along)) / w * (m * 16 - 1)), round(1 + v / h * (n * 16 - 1)))
-                        for u, v in coords
-                    ]
-                surface(cell, color(wall, 0.71 + 0.41 * light), p, coords, tex)
+                surface(cell, color(wall, 0.71 + 0.41 * light), p, coords)
     return ident
 
 
@@ -383,14 +335,19 @@ def tree(x, z, r):
     def q(u, v, bend=0):
         return x - X + r * (u * cos(a) + bend * sin(a)), r * v, Z - z + r * (bend * cos(a) - u * sin(a))
 
+    base = terrain.sample([[x - X, Z - z]])[0]
+
+    def place(poly):
+        cast(poly)
+        return [(u, base + (v if v > 0 else -0.45), w) for u, v, w in poly]
+
     trunk = [q(-0.115, 0), q(0.115, 0), q(0.115, 1.25), q(-0.115, 1.25)]
-    emit(cell, color("75452d"), trunk)
-    cast(trunk)
+    emit(cell, color("75452d"), place(trunk))
     for sign in (-1, 1):
         crown = [
             q(sign * sin(i * pi / 6), 1.85 + cos(i * pi / 6), 0.02 - 0.17 * sin(i * pi / 6)) for i in range(7)
         ]
-        cast(crown)
+        crown = place(crown)
         rgb = color(col, 0.94 + 0.08 * sign)
         emit(cell, rgb, [crown[j] for j in [0, 1, 2, 3]])
         emit(cell, rgb, [crown[j] for j in [0, 3, 4, 5]])
@@ -429,30 +386,74 @@ for k, poly, _ in plots:
         tree_points[key] = (x, z)
         tree(x, z, rng.uniform(3.2, 6) if k in ("wood", "park") else rng.uniform(2.4, 4.6))
 
+
+def bridge(polygon):
+    # The laser terrain goes under bridges. Derive a separate cardboard deck
+    # from the cadastral footprint and the ground beyond its two ends.
+    rect = np.array(polygon.minimum_rotated_rectangle.exterior.coords[:4])
+    if np.linalg.norm(rect[1] - rect[0]) < np.linalg.norm(rect[2] - rect[1]):
+        rect = np.roll(rect, -1, axis=0)
+    direction = rect[1] - rect[0]
+    direction /= np.linalg.norm(direction)
+    half = np.linalg.norm(rect[2] - rect[1]) / 2
+    first = (rect[0] + rect[3]) / 2 - 2 * direction
+    last = (rect[1] + rect[2]) / 2 + 2 * direction
+    cell = (int(polygon.centroid.x - WEST) // 80, int(NORTH - polygon.centroid.y) // 80, 0)
+
+    def position(t, across):
+        x, z = first + (last - first) * t + np.array([-direction[1], direction[0]]) * across
+        return float(x - X), float(Z - z)
+
+    # Terminate at the edge for a crossing cut by the board boundary.
+    corners = [position(t, s) for t in (0, 1) for s in (-half, half)]
+    if not all(WEST <= X + x <= EAST and SOUTH <= Z - z <= NORTH for x, z in corners):
+        return False
+    ends = terrain.sample(corners + [position(0, 0), position(1, 0)])
+    start = max(ends[0], ends[1], ends[4]) + 0.12
+    finish = max(ends[2], ends[3], ends[5]) + 0.12
+
+    def q(t, across, h=0):
+        x, z = position(t, across)
+        return x, start + t * (finish - start) + 0.21 * sin(pi * t) + h, z
+
+    for i in range(4):
+        a, b = i / 4, (i + 1) / 4
+        emit(cell, color("fad69e"), [q(a, -half), q(b, -half), q(b, half), q(a, half)])
+        for sign in (-1, 1):
+            u, v = half * sign, (half - 0.24) * sign
+            emit(cell, color("955c41"), [q(a, u, -0.36), q(b, u, -0.36), q(b, u, 0.17), q(a, u, 0.17)])
+            emit(cell, color("dda068"), [q(a, u, 0.17), q(b, u, 0.17), q(b, v, 0.17), q(a, v, 0.17)])
+            emit(cell, color("b67950"), [q(a, v, 0.17), q(b, v, 0.17), q(b, v), q(a, v)])
+    for t in (0, 1):
+        emit(cell, color("ba845a"), [q(t, half), q(t, -half), q(t, -half, -1.3), q(t, half, -1.3)])
+    shape(sun, [(x + 1.15, z - 0.64) for x, z in polygon.exterior.coords], 180)
+    return True
+
+
+sheets = list(pieces(plots, bounds, rails, sports))
+bridges = 0
+for obj, coord in survey("AX_BauwerkImVerkehrsbereich"):
+    if obj.findtext("{*}bauwerksfunktion") != "1800":
+        continue
+    polygon = Polygon(coord[0])
+    if not polygon.intersects(bounds):
+        continue
+    if bridge(polygon):
+        bridges += 1
+    else:
+        sheets.append(("street", polygon.intersection(bounds)))
+print(bridges, "Brücken")
+ground(terrain, bounds, sheets, OUT / "gelaende.bin", emit)
+
 # Combine soft directional shadows with narrow contact shadows. Keep the
 # full-resolution light and folds on the palace in its own chart.
 occ = np.array(contact.filter(ImageFilter.GaussianBlur(2.3 * S)), dtype=np.float32) / 255
 shade = np.array(shadow.filter(ImageFilter.GaussianBlur(1.35 * S)), dtype=np.float32) / 255
-image = np.array(ground, dtype=np.float32)
-for i, factor in enumerate([1.13, 1, 0.81]):
-    image[:, :, i] *= 1 - (0.34 * shade + 0.29 * occ) * factor
-Image.fromarray(np.uint8(image)).save(OUT / "boden.webp", quality=90, method=6)
+light = (1 + terrain.shade(size)) * (1 - 0.34 * shade - 0.29 * occ)
+image = np.clip(np.rint(224 * light), 0, 255).astype(np.uint8)
+Image.fromarray(image).save(OUT / "licht.webp", quality=89, method=6)
 
-# Printed windows share a single sheet. The lower right corner is blank.
-paper = Image.new("RGB", (256, 256), "#e7e7e7")
-ink = ImageDraw.Draw(paper)
-for u in range(0, 240, 16):
-    for v in range(0, 176, 16):
-        ink.rectangle((u + 3, v + 2, u + 12, v + 12), "#fbf8eb")
-        ink.rectangle(
-            (u + 4, v + 3, u + 11, v + 11), rng.choice(["#576b7b", "#4a6573", "#5d7480", "#658690"])
-        )
-        ink.line((u + 4, v + 10, u + 11, v + 10), "#425262")
-        ink.line((u + 8, v + 3, u + 8, v + 11), "#d0d5cc")
-        ink.line((u + 3, v + 2, u + 12, v + 2), "#bab4a9")
-        ink.line((u, v + 15, u + 15, v + 15), "#dbdbd8")
-paper.save(OUT / "druck.png")
-with (OUT / "stadt.bin").open("wb") as out:
+with (OUT / "karton.bin").open("wb") as out:
     with gzip.GzipFile(fileobj=out, filename="", mode="wb", mtime=0) as data:
         data.write(struct.pack("<4sIII", b"GVP1", len(ids), len(tree_points), len(groups)))
         for key, chunk in sorted(groups.items(), key=lambda item: item[0][2]):

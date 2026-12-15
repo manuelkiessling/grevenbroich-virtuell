@@ -1,6 +1,5 @@
 /** Simplified LoD2 rings, in metres relative to E 331128, N 5662182.
- * Axes east and south. One set of ground control points for paper,
- * the survey cutout and the historical texture projections. */
+ * Axes east and south. Shared footprint for the paper and detailed models. */
 export type Plan = [east: number, south: number]
 export const rings: Record<'palas' | 'tower' | 'west' | 'annex' | 'terrace', Plan[]> = {
   palas: [

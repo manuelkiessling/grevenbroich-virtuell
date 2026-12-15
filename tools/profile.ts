@@ -43,7 +43,7 @@ try {
           ...b,
           blocks: b.blocks
             ?.filter((bl) => f.pixels >= 6 || !bl.small)
-            .map((bl) => ({ ...bl, dx: 1e4, dz: 1e4 })),
+            .map((bl) => ({ ...bl, dx: 1e4, dy: 1e4, dz: 1e4 })),
         })),
       )
       let difference = 0

@@ -1,3 +1,4 @@
+import { panGround, approachFactor } from '../navigation.ts'
 import { clamp, cross, dot, minus, type Point } from '../math.ts'
 import { city, schloss, schlossMap, toModel } from '../world/plate.ts'
 import type { Frame } from './format.ts'
@@ -24,6 +25,7 @@ export const views: Record<string, () => Camera> = {
   Marktplatz: () => ({ yaw: -0.68, elevation: 0.57, zoom: 0.46, origin: location(331200, 5662463, 14) }),
   Bahnhof: () => ({ yaw: 1.04, elevation: 0.54, zoom: 0.39, origin: location(330576, 5662960) }),
   Stadtpark: () => ({ yaw: -0.49, elevation: 0.72, zoom: 0.32, origin: location(331068, 5662710) }),
+  Erftufer: () => ({ yaw: -0.86, elevation: 0.32, zoom: 0.615, origin: location(331112, 5662227, 5) }),
   Schlossstadion: () => ({ yaw: -0.51, elevation: 0.8, zoom: 0.37, origin: location(331100, 5662040) }),
   [schloss.title]: () => ({
     ...home(),
@@ -69,17 +71,24 @@ export function schlossPlan(): Frame {
   }
 }
 
+const [minX, , minZ] = location(w, n)
+const [maxX, , maxZ] = location(e, s)
+export function travel(camera: Camera, right: number, forward: number, w: number, h: number) {
+  // With the orthographic miniature, zoom represents inverse viewing distance.
+  // Keep the pivot on the sight line even in a vertical view.
+  if (right) move(camera, -right, 0, w, h)
+  camera.zoom = clamp(camera.zoom * approachFactor(forward), 0.045, 4)
+}
 export function move(camera: Camera, dx: number, dy: number, w: number, h: number) {
-  const { pixels, right, up } = frame(camera, w, h)
-  const [x, y, z] = camera.origin
-  const [minX, , minZ] = location(city.bounds[0], city.bounds[3])
-  const [maxX, , maxZ] = location(city.bounds[2], city.bounds[1])
-  const dist = dy / pixels / Math.sin(camera.elevation) ** 2
-  camera.origin = [
-    clamp(x - (right[0] * dx) / pixels + up[0] * dist, minX, maxX),
-    y,
-    clamp(z - (right[2] * dx) / pixels + up[2] * dist, minZ, maxZ),
-  ]
+  // For a drag, compensate foreshortening so the ground follows the pointer.
+  const { pixels } = frame(camera, w, h)
+  camera.origin = panGround(
+    camera.origin,
+    camera.yaw,
+    -dx / pixels,
+    dy / (pixels * Math.sin(camera.elevation)),
+    [minX, minZ, maxX, maxZ],
+  )
 }
 export function project(f: Frame, p: Point) {
   const rel = minus(p, f.origin)

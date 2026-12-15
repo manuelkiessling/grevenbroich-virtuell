@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs'
 import { PNG } from 'pngjs'
 import { pack, geometry } from './atlas.ts'
+import { crease } from './creases.ts'
 import { illuminate } from './light.ts'
 import { STRIDE } from '../src/render/format.ts'
 import { buildSchloss } from '../src/model/schloss.ts'
@@ -25,6 +26,7 @@ const key = schloss.paper
 const dest = out + '/' + key
 const stamp = cache + '/' + key
 if (
+  !existsSync(out + '/karton.png') ||
   !existsSync(dest + '.bin') ||
   !existsSync(dest + '.png') ||
   !existsSync(stamp) ||
@@ -43,6 +45,22 @@ if (
   })
   writeFileSync(dest + '.bin', new Uint8Array(vertices.buffer))
   writeFileSync(dest + '.png', png)
+  // The plain card has no pattern. Only the light across tiny creases varies.
+  const side = 512
+  const stock = Buffer.alloc(side * side)
+  for (let y = 0; y < side; y++)
+    for (let x = 0; x < side; x++) {
+      const bend = crease([0, 0, 1], (x + 0.5) / 128 - 2, (y + 0.5) / 128 - 2, 0)
+      stock[y * side + x] = Math.round(231 * (1 + bend))
+    }
+  writeFileSync(
+    out + '/karton.png',
+    PNG.sync.write({ width: side, height: side, data: stock } as PNG, {
+      colorType: 0,
+      inputColorType: 0,
+      inputHasAlpha: false,
+    }),
+  )
   writeFileSync(stamp, version)
   console.timeEnd(key)
 }

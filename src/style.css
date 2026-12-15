@@ -403,17 +403,30 @@ dd {
     font-size: 17px;
   }
 }
+@property --reveal {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
 #portal {
   position: absolute;
   top: 0;
   left: 0;
   pointer-events: none;
   --pin: #ffca66;
-  --height: min(var(--stem), var(--space));
+  --reveal: 1;
+  --height: calc(var(--reveal) * min(var(--stem), var(--space)));
+  --offset: calc(var(--height) - (1 - var(--reveal)) * var(--diameter) / 2);
+  --extra: 176px;
+  --rise: 16px;
   --stem: clamp(34px, 6.1vh, 67px);
+}
+#portal.compact {
+  --reveal: 0;
 }
 #portal::before,
 #portal::after {
+  opacity: var(--reveal);
   content: '';
   position: absolute;
   left: 0;
@@ -440,32 +453,43 @@ dd {
 }
 #jump {
   position: absolute;
-  bottom: var(--height);
+  bottom: var(--offset);
   left: var(--shift);
   translate: -50% 0;
   display: flex;
-  gap: 12px;
+  min-width: 0;
+  width: calc(var(--diameter) + var(--reveal) * var(--extra));
+  height: calc(var(--diameter) + var(--reveal) * var(--rise));
+  justify-content: center;
+  gap: calc(var(--reveal) * 12px);
   align-items: center;
   text-align: left;
   white-space: nowrap;
   pointer-events: auto;
   background: #193d33;
   color: #fffbed;
-  padding: 10px 15px 11px 12px;
   border: 1.5px solid #ffedc5;
   box-shadow:
     0 8px 18px #3b2a1b40,
     0 2px 4px #24140945;
-  border-radius: 17px;
+  border-radius: calc(24px - var(--reveal) * 7px);
   font:
     620 20px/1.1 Fraunces,
     serif;
   letter-spacing: -0.6px;
-  height: auto;
 }
 #jump:hover {
   background: #275846;
   transform: translateY(-2px);
+}
+#jump .caption,
+#jump .enter {
+  overflow: hidden;
+  max-width: calc(var(--reveal) * 132px);
+  opacity: clamp(0, var(--reveal) * 8 - 7, 1);
+}
+#portal.compact :is(.caption, .enter) {
+  visibility: hidden;
 }
 #jump small {
   display: block;
@@ -478,15 +502,17 @@ dd {
   margin-bottom: 1px;
 }
 #jump .clock {
-  width: 30px;
-  height: 30px;
+  flex: none;
+  width: calc(var(--diameter) * 0.66);
+  height: calc(var(--diameter) * 0.66);
+  stroke-width: 2;
   color: var(--pin);
 }
 #jump .enter {
-  width: 17px;
+  width: calc(var(--reveal) * 17px);
 }
 #portal.below #jump {
-  top: var(--height);
+  top: var(--offset);
   bottom: auto;
 }
 #portal.below::before {
@@ -495,32 +521,37 @@ dd {
 }
 @media (max-width: 620px) {
   #jump {
-    padding: 9px 12px;
-    gap: 9px;
+    --extra: 146px;
+    --rise: 10px;
+    gap: calc(var(--reveal) * 9px);
     font-size: 17px;
-    border-radius: 14px;
   }
   #jump .clock {
-    width: 25px;
-    height: 25px;
+    width: calc(var(--diameter) * 0.61);
+    height: calc(var(--diameter) * 0.61);
   }
 }
 main :is(header, footer, #portal) {
   transition: opacity 0.22s;
+}
+main #portal {
+  transition:
+    opacity 0.22s,
+    --reveal 0.19s ease-out;
 }
 main.crossing :is(header, footer, #portal) {
   opacity: 0;
 }
 #pin {
   position: absolute;
-  top: calc(100% + var(--height));
+  top: calc(100% + var(--offset));
   left: calc(50% - var(--shift));
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   translate: -50% -50%;
 }
 #portal.below #pin {
-  top: calc(-1 * var(--height));
+  top: calc(-1 * var(--offset));
 }
 #flight,
 #failed {
@@ -554,11 +585,6 @@ main.crossing :is(header, footer, #portal) {
 }
 #portal.close:not(.below) {
   --stem: clamp(56px, 12vh, 115px);
-}
-@media (max-width: 620px) and (min-height: 570px) {
-  #portal.wide:not(.below) {
-    --stem: min(44vw, 24vh);
-  }
 }
 @media (max-width: 410px), (max-height: 510px) and (max-width: 620px) {
   #locate span {

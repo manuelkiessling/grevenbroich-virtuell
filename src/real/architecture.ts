@@ -1,6 +1,6 @@
 import { kinds, type Directory, type Range } from '../architecture/parts.ts'
 import { batches, materials, atlasScale, positionScale, repeatScale, stride } from '../architecture/format.ts'
-import { photo } from './assets.ts'
+import { texture } from './assets.ts'
 import type { Layer } from './render.ts'
 
 export function decode(buffer: ArrayBuffer) {
@@ -44,7 +44,7 @@ export function decode(buffer: ArrayBuffer) {
 async function load(id: string) {
   const path = 'generated/' + id
   const [image, parts] = await Promise.all([
-    photo(path + '.png'),
+    texture(path + '.png'),
     fetch('./' + path + '.bin').then(async (response) => {
       if (!response.ok) throw Error('Modell fehlt')
       return decode(await response.arrayBuffer())
@@ -54,7 +54,6 @@ async function load(id: string) {
     parts.map(async ({ material, vertices, coords, ranges }): Promise<Layer> => ({
       image,
       vertices,
-      atlas: true,
       ranges,
       detail:
         material === 'solid'
@@ -63,7 +62,7 @@ async function load(id: string) {
               coords,
               material,
               period: materials[material],
-              image: await photo('generated/' + material + '.png'),
+              image: await texture('generated/' + material + '.png'),
             },
     })),
   )

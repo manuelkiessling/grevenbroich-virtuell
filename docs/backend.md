@@ -1,7 +1,7 @@
 # Ortskatalog und HTTP-API
 
 Die Anwendung bezieht alle Informationen zu den Zeitständen eines Ortes mit
-einer Anfrage. Bilder und 3D-Kacheln fordert sie erst an, wenn die Ansicht sie
+einer Anfrage. Bilder und Detailmodelle fordert sie erst an, wenn die Ansicht sie
 braucht. Alle URLs im Client sind relativ, damit auch eine Installation unter
 einem Unterpfad funktioniert.
 
@@ -32,28 +32,26 @@ einem Unterpfad funktioniert.
 
 | GET | Ergebnis |
 | --- | --- |
-| `/api/v1/places.json` | Orte mit Anker, Koordinatenbezug und aufsteigenden Jahren |
+| `/api/v1/places.json` | Orte mit Anker, Koordinatenbezug sowie Bildjahren und Modelljahren |
 | `/api/v1/places/altes-schloss.json` | Vollständiger Ort mit Quellen, Kartenausschnitt, Jahren und Bildreihen |
-| `/api/v1/places/altes-schloss/years/1909.json` | Bauzustand des Palas, verwendete Quellen und Grenzen der Rekonstruktion |
-| `/api/v1/places/altes-schloss/years/2025.json` | Aufnahme, zugehöriges Luftbild und Paare aus Geometrie und Textur |
-| `/api/v1/places/altes-schloss/models/palas.json` | Früher Bauzustand mit Referenzjahr, zugeordneten Jahren und Vorlagen |
+| `/api/v1/places/altes-schloss/years/1909.json` | Giebelfoto mit Quellenangabe |
+| `/api/v1/places/altes-schloss/years/2025.json` | Luftbild mit Quellenangabe |
+| `/api/v1/places/altes-schloss/models/palas.json` | Früher Bauzustand mit Referenzjahr und Vorlagen |
 | `/api/v1/places/altes-schloss/models/castle.json` | Heutiges Ensemble mit denselben Angaben |
 | `/api/v1/places/altes-schloss/comparisons.json` | Zwei zeitlich geordnete Bildreihen mit Quellen |
 
-Die Endung `.json` gehört zum Vertrag. Für alle Zeitpunkte gibt es eine
-eigene Jahresressource. Die Zeitachse verwendet so viele gleich breite
-Schritte, wie es Übergänge zwischen belegten Zeitpunkten gibt. Ein Schritt
-entspricht je nach Datenlage unterschiedlich vielen Kalenderjahren.
-
 ## Detailmodelle und Vergleichsjahre
 
-`moments` verwaltet Zeitstände mit Bildmaterial. Die separate Liste `models`
-beschreibt die räumlich ausgearbeiteten Bauzustände. Eine leere Liste lässt
-die Fotoansicht allein stehen. Sobald Modelle verfügbar sind, muss jeder
-Fotozeitpunkt genau einem Modell zugeordnet sein. Die Referenz `year` muss
-in den Vergleichsjahren `years` enthalten sein. Sie bestimmt das Jahr beim
-Sprung zu einem anderen Bauzustand. Beim Umschalten der Darstellung bleibt
-ein bereits gewähltes Vergleichsjahr erhalten.
+Die Ortsübersicht trennt `years` (Bildarchiv) und `modelYears` (Bauzustände).
+In den Jahresressourcen enthält `moment` das Bildjahr und die zugehörigen
+Quellenkennungen in `images`. In `moments` des vollständigen Orts stehen
+dieselben Einträge aufsteigend sortiert. Alle 19 Bildjahre bleiben abrufbar.
+Die Vergleichsansicht nutzt je eine Auswahl von Giebel- und Luftbildern.
+
+Die Zeitachse der 3D-Ansicht liest ausschließlich `models`. Jeder Bauzustand
+hat sein eigenes Referenzjahr. Zwischen zwei Zuständen liegt genau ein
+Schritt auf dem Schieberegler. Die Jahre 1909 und 2025 bezeichnen den
+Palas und das heutige Ensemble.
 
 `references` verweist auf mindestens ein Fassadenfoto und eine Geodatenquelle.
 Die Modellkennung bezeichnet auch die beim Build erzeugten Dateien unter
@@ -64,17 +62,15 @@ So kann die API die redaktionellen Angaben auch vor dem ersten Build prüfen.
 
 1. Original, Aufnahmedatum, Lizenz, Urheber und dauerhafte Fundstelle prüfen.
    Medien unter `public/` ablegen. Dateien mit unklaren Rechten bleiben außen vor.
-2. Im Quellenbestand des Ortes eine stabile Kennung vergeben. Pro Zeitpunkt
-   zwischen einer 3D-Aufnahme und einer Rekonstruktion unterscheiden. Bei
+2. Im Quellenbestand des Ortes eine stabile Kennung vergeben. Bei
    Näherungen die verwendeten Bildjahre und unbekannten Flächen nennen.
 3. Für neue Orte eine eigene Datenquelle unter `server/data/` anlegen und
-   beim Zusammensetzen in `application()` ergänzen. Das Geometriemodell und
-   die Projektion der Fassaden sind ortsspezifisch. Der Client bietet derzeit
+   beim Zusammensetzen in `application()` ergänzen. Die Gebäudemodelle sind ortsspezifisch. Der Client bietet derzeit
    genau einen realen Schauplatz an.
 4. `npm run check` und `npm run build` prüfen unter anderem doppelte Schlüssel,
    Sortierung, fehlende Dateien, Bildrechtefelder, falsche Quellentypen,
    Rastermaß, zeitliche Konsistenz und Transferbudgets. `npm run bench`
-   öffnet den Build in Chrome, schaltet durch alle Jahre und prüft die
+   öffnet den Build in Chrome, schaltet zwischen den Bauzuständen um und prüft die
    Rückkehr in die Papierstadt.
 
 Veröffentlicht wird jeweils ein gemeinsamer Stand von Code und Daten. Der

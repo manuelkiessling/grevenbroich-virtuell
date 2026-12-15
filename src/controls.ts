@@ -1,14 +1,14 @@
+import { navigation } from './navigation.ts'
 import { city } from './world/plate.ts'
 import { clamp } from './math.ts'
-import { views, move, type Camera } from './render/camera.ts'
+import { views, move, travel, type Camera } from './render/camera.ts'
 
 export function controls(el: HTMLCanvasElement, camera: Camera, draw: () => void) {
-  const pointers = new Map<number, [number, number]>()
   const size = () => el.getBoundingClientRect()
   let tween = 0
   function rotate(x: number, y: number) {
     camera.yaw += x
-    camera.elevation = clamp(camera.elevation + y, 0.13, 1.53)
+    camera.elevation = clamp(camera.elevation + y, 0.13, Math.PI / 2)
     draw()
   }
   function pan(x: number, y: number) {
@@ -41,46 +41,6 @@ export function controls(el: HTMLCanvasElement, camera: Camera, draw: () => void
     }
     tween = requestAnimationFrame(step)
   }
-  el.addEventListener('pointerdown', (e) => {
-    cancelAnimationFrame(tween)
-    el.setPointerCapture(e.pointerId)
-    pointers.set(e.pointerId, [e.clientX, e.clientY])
-  })
-  el.addEventListener('pointermove', (e) => {
-    const last = pointers.get(e.pointerId)
-    if (!last) return
-    const x = e.clientX,
-      y = e.clientY
-    pointers.set(e.pointerId, [x, y])
-    const dx = x - last[0],
-      dy = y - last[1]
-    if (pointers.size === 2) {
-      const [a, b] = [...pointers].find(([key]) => key !== e.pointerId)![1]
-      const prev = Math.hypot(last[0] - a, last[1] - b)
-      if (prev > 4)
-        zoom(Math.hypot(x - a, y - b) / prev, (x + a - size().width) / 2, (y + b - size().height) / 2)
-      pan(dx / 2, dy / 2)
-    } else if (e.shiftKey || e.buttons === 2 || e.buttons === 4) pan(dx, dy)
-    else rotate(-dx * 0.009, dy * 0.007)
-  })
-  el.addEventListener('contextmenu', (e) => e.preventDefault())
-  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
-    el.addEventListener(name, (e) => pointers.delete(e.pointerId))
-  }
-  el.addEventListener(
-    'wheel',
-    (e) => {
-      e.preventDefault()
-      cancelAnimationFrame(tween)
-      const scale = e.deltaMode === 0 ? 1 : 30
-      zoom(
-        Math.exp(-clamp(e.deltaY * scale * (e.ctrlKey ? 0.009 : 0.00155), -0.5, 0.5)),
-        e.offsetX - size().width / 2,
-        e.offsetY - size().height / 2,
-      )
-    },
-    { passive: false },
-  )
   el.addEventListener('dblclick', (e) => {
     const rect = size(),
       x = e.offsetX - rect.width / 2,
@@ -98,14 +58,21 @@ export function controls(el: HTMLCanvasElement, camera: Camera, draw: () => void
     home: () => {
       go(city.title)
     },
-    up: () => rotate(0, 0.15),
-    down: () => rotate(0, -0.15),
   }
+  const enabled = () => !el.closest('[inert]') && !document.querySelector('dialog[open]')
+  const stop = navigation(el, {
+    enabled,
+    pan,
+    rotate,
+    zoom,
+    overlay: document.querySelector<HTMLElement>('#portal')!,
+    stopFlight: () => cancelAnimationFrame(tween),
+    travel(right, forward) {
+      travel(camera, right, forward, el.clientWidth, el.clientHeight)
+      draw()
+    },
+  })
   const shortcuts: Record<string, string> = {
-    ArrowLeft: 'left',
-    ArrowRight: 'right',
-    ArrowUp: 'up',
-    ArrowDown: 'down',
     '+': 'in',
     '=': 'in',
     '-': 'out',
@@ -117,21 +84,13 @@ export function controls(el: HTMLCanvasElement, camera: Camera, draw: () => void
     actions[key]?.()
   }
   window.addEventListener('keydown', (e) => {
-    if (
-      el.closest('[inert]') ||
-      e.ctrlKey ||
-      e.metaKey ||
-      e.altKey ||
-      document.querySelector('dialog[open]') ||
-      e.target instanceof HTMLSelectElement
-    )
-      return
+    if (!enabled() || e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLSelectElement) return
     if (shortcuts[e.key]) {
       e.preventDefault()
       action(shortcuts[e.key])
     }
   })
-  return { go, action, stop: () => cancelAnimationFrame(tween) }
+  return { go, action, stop }
 }
 
 // Interpolate in screen space as the scale changes. A point at the

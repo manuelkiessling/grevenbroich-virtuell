@@ -3,38 +3,69 @@
 ## Papierstadt
 
 Der [Import der Innenstadt](innenstadt.md) trennt die Aufbereitung der Geodaten
-vom Betrieb im Browser. Das Gelände wird auf eine gemeinsame Ebene gelegt.
+vom Betrieb im Browser. Das geglättete Gelände hat keine vertikale Überhöhung.
 Im Modell zeigt X nach Osten, Y nach oben und Z nach Süden. Der Ursprung liegt
 am Alten Schloss. Für Koordinaten in EPSG:25832 gilt
-`x = (E − 331117) / 8` und `z = (5662166 − N) / 8`.
+`x = (E − 331117) / 8`, `y = (NHN − 51,5) / 8` und `z = (5662166 − N) / 8`.
 In der perspektivischen Nahansicht ist die Einheit ein Meter.
 
 `tools/import-city.py` trianguliert Wand- und Dachumringe in ihrer jeweiligen
 Ebene. Konvexe Vierecke bleiben bis zum Entpacken erhalten. Die Grundflächen
-liefern Kontakt- und die erhöhten Flächen gerichtete Schlagschatten. Fenster
-liegen auf einem gemeinsamen Druckbogen. Beim Schloss erstellt `tools/bake.ts`
-stattdessen einen eigenen Lichtatlas. Die feinen Knicke verändern dort die
-Helligkeit im Atlas. Sie benötigen keine zusätzlichen Dreiecke.
+liefern Kontaktschatten und die erhöhten Flächen gerichtete Schlagschatten.
+
+**Die Papierwelt bleibt unbedruckt.** Sichtbare Gegenstände, Ornamente
+und Markierungen entstehen als zugeschnittene oder gefaltete Geometrie.
+Generierte Häuser haben glatte Kartonwände. Fenster am Schloss sind aus
+mehreren Lagen aufgebaut. Texturen beschreiben ausschließlich das Material,
+feine Knicke, Licht und Schatten. `tools/bake.ts` erzeugt dafür den grauen
+Kartonbogen und einen eigenen Lichtatlas für das Schloss.
+
+`tools/terrain.py` kombiniert das Gelände mit Katastergrenzen. Auf 1/8 m
+eingerastete Schnittlinien dienen `tools/cuts.cjs` als feste Kanten für die
+Delaunay-Triangulation. Benachbarte Lagen teilen Kanten in der Draufsicht.
+Höhenversätze schließt jeweils eine senkrechte Papierkante. Beim Import
+werden die Fläche der Platte und die offenen Randkanten überprüft.
 
 ### Binärformat
 
 `src/render/city.ts` entpackt das Stadtmodell einmalig in denselben
-Vertexaufbau, den auch das Papierschloss nutzt. Die Datei enthält nach
-gzip-Dekompression die folgenden Daten. Alle Zahlen sind Little Endian.
+Vertexaufbau, den auch das Papierschloss nutzt. Beide Dateien sind gzip-komprimiert.
+`karton.bin` enthält die folgenden Daten. Alle Zahlen sind Little Endian.
 
 | Ebene | Inhalt |
 | --- | --- |
 | Kopf | Kennung `GVP1`, Anzahl der Gebäudeobjekte, Bäume und Blöcke als je ein Uint32 |
 | Block | Grenzen X und Z als vier Int16, Kennzeichnung für kleine Objekte und Länge der Nutzdaten in Bytes als zwei Uint32 |
 | Fläche | Anzahl der Ecken (3 oder 4) und RGB als vier Bytes |
-| Ecke | X, Y, Z in Schritten von 1/32 Meter als Int16, anschließend zwei Bytes für den Druckbogen |
+| Ecke | X, Y, Z in Schritten von 1/32 Meter als Int16, anschließend zwei Bytes für die Materialkoordinaten |
+
+`gelaende.bin` trägt die Kennung `GVT1`, gefolgt von Block- und Dreieckszahl
+als Uint32. Je Block folgen die Zahl der Punkte und Polygone als Uint16,
+die XYZ-Tabelle in derselben Quantisierung und die Flächen. Pro Fläche
+folgen auf Eckenzahl und RGB drei oder vier lokale Uint16-Punktindizes.
+Die Dreieckszahl erlaubt es, den Speicher beim Dekodieren genau zu bemessen.
 
 Die Zuordnung erfolgt in 80-Meter-Zellen. Jeder Block speichert die tatsächliche
 Ausdehnung seiner Flächen, auch wenn sie in benachbarte Zellen reichen.
-`ranges` projiziert die Umrisse samt Höhenreserve von 64 Metern auf beide
+`ranges` projiziert die Umrisse samt tatsächlicher Höhen auf beide
 Bildachsen. Es verwirft Gruppen außerhalb des Bildes und fasst benachbarte
 Zeichenbereiche zusammen. Gebäude unter 26 Quadratmetern Grundfläche bleiben
 bei weniger als sechs Renderpixeln pro Papiereinheit ausgeblendet.
+
+### Steuerung und Hinweise
+
+`src/navigation.ts` verarbeitet Tastatur, Maus und Touch für beide Ansichten.
+A und D bewegen die Kamera seitwärts. W und S ändern den Abstand entlang der
+Sichtachse. Der Zielpunkt bleibt in der Bildmitte. Die orthografische Stadt
+verwendet den Kehrwert des Abstands als Bildmaßstab. Im perspektivischen
+Schlossmodell verändert sich der Augenabstand bei fester Brennweite.
+Dadurch verschieben sich nahe und ferne Teile unterschiedlich. Ziehen mit
+der Maus folgt in der Stadt der Bodenebene und am Schloss der Bildebene.
+
+Die Größe der Uhr richtet sich nach Zoom und CSS-Pixeln je Modelleinheit.
+Die Renderauflösung während der Bewegung hat darauf keinen Einfluss.
+Das vollständige Schild öffnet und schließt sich beim Passieren einer
+Schwelle in 190 ms. Bei reduzierter Bewegung erfolgt der Wechsel sofort.
 
 ### Darstellung
 
@@ -130,7 +161,7 @@ Dieser konservative Test kann auch bei benachbarten schrägen Bauten auslösen.
 und interpoliert beide Texturkoordinatenpaare. Jedes Bild entsteht aus den
 unveränderten Ausgangskoordinaten. `src/real/transition.ts` steuert die Zeit
 und zeichnet die bewegten Teile mit demselben Tiefentest wie die Umgebung.
-Nur beim Überblenden der beiden Aufnahmen oder Lichtzustände ist ein zweiter
+Nur beim Überblenden der beiden Lichtzustände ist ein zweiter
 Zeichendurchlauf nötig. CPU und WebGL verwenden dieselben Zwischenstände.
 Der Browser lädt das Modul erst beim ersten animierten Wechsel.
 

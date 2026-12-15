@@ -1,3 +1,4 @@
+import { macPlatform } from './navigation.ts'
 import './style.css'
 import { reality } from './reality.ts'
 import { stage } from './render/stage.ts'
@@ -6,6 +7,8 @@ import { views } from './render/camera.ts'
 import { crossing } from './crossing.ts'
 import { city, schloss } from './world/plate.ts'
 
+const modifier = macPlatform(navigator.platform) ? '⌘' : 'Strg'
+document.querySelector('#orbit-key')!.textContent = modifier
 const model = stage(document.querySelector<HTMLCanvasElement>('#model')!)
 const control = controls(model.canvas, model.camera, model.changed)
 const select = document.querySelector('select')!
@@ -26,7 +29,11 @@ function selected(name: string) {
   document.title = 'Grevenbroich virtuell · ' + (name === 'Freier Blick' ? city.title : name)
   model.canvas.setAttribute(
     'aria-label',
-    'Papiermodell „' + name + '“. Pfeiltasten zum Drehen, Plus und Minus zum Zoomen.',
+    'Papiermodell „' +
+      name +
+      '“. Ziehen, Pfeiltasten oder WASD zum Bewegen. Mit ' +
+      modifier +
+      ' ziehen zum Drehen, Plus und Minus zum Zoomen.',
   )
 }
 select.addEventListener('change', () => {

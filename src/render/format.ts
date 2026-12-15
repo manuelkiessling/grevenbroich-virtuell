@@ -1,9 +1,11 @@
 import type { Point } from '../math.ts'
-/** Interleaved position, print UV, paper dye, grain UV. */
+/** Interleaved position, material UV, paper dye, grain UV. */
 export const STRIDE = 10
 export type Block = {
   start: number
   count: number
+  y: number
+  dy: number
   x: number
   z: number
   dx: number
@@ -42,10 +44,9 @@ export function ranges(batch: Batch, f: Frame, w: number, h: number) {
     const x = b.x - o[0],
       z = b.z - o[2]
     if (Math.abs(x * r[0] + z * r[2]) > W + Math.abs(r[0]) * b.dx + Math.abs(r[2]) * b.dz) continue
-    // Highest point in this extract is the church spire (57 m).
     if (
-      Math.abs(x * u[0] + z * u[2] + (4 - o[1]) * u[1]) >
-      H + Math.abs(u[0]) * b.dx + Math.abs(u[2]) * b.dz + 4 * u[1]
+      Math.abs(x * u[0] + z * u[2] + (b.y - o[1]) * u[1]) >
+      H + Math.abs(u[0]) * b.dx + Math.abs(u[2]) * b.dz + b.dy * Math.abs(u[1])
     )
       continue
     const last = spans.at(-1)

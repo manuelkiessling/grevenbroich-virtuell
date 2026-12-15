@@ -1,4 +1,4 @@
-import { references, type PlaceDetails } from '../src/domain/catalog.ts'
+import type { PlaceDetails } from '../src/domain/catalog.ts'
 
 type CheckFile = (path: string) => boolean
 function ensure(ok: unknown, issue: string): asserts ok {
@@ -7,7 +7,7 @@ function ensure(ok: unknown, issue: string): asserts ok {
 
 function validate(place: PlaceDetails, exists: CheckFile) {
   const check = (path: string) => {
-    ensure(/^[a-z0-9-]+(?:\/[a-z0-9-]+)*\.(bin|jpg|webp)$/.test(path), 'Ungültiger lokaler Pfad ' + path)
+    ensure(/^[a-z0-9-]+(?:\/[a-z0-9-]+)*\.(jpg|webp)$/.test(path), 'Ungültiger lokaler Pfad ' + path)
     ensure(exists(path), 'Datei fehlt ' + path)
   }
   ensure(/^[a-z0-9-]+$/.test(place.id) && place.title.trim(), 'Ungültiger Ort')
@@ -36,39 +36,21 @@ function validate(place: PlaceDetails, exists: CheckFile) {
   for (const m of place.moments) {
     ensure(Number.isInteger(m.year) && m.year > previous, 'Zeitstände doppelt oder unsortiert')
     previous = m.year
-    ensure(m.note.trim() && m.provenance.trim(), 'Herkunft fehlt')
-    for (const id of references(m)) ensure(sources.has(id), 'Unbekannte Quelle ' + id)
-    const flight = sources.get(m.aerial)!
-    ensure(flight.kind === 'orthophoto', 'Kein Luftbild')
-    if (m.kind === 'survey') {
-      const mesh = sources.get(m.mesh)!
-      ensure(
-        mesh.kind === 'mesh' && mesh.date === flight.date && mesh.date.startsWith(String(m.year)),
-        '3D-Aufnahme und Bildflug stimmen nicht überein',
-      )
-      ensure(m.parts.length > 0, 'Leeres 3D-Mesh')
-      for (const part of m.parts) {
-        check(part.texture)
-        check(part.geometry)
-      }
-    } else {
-      ensure(sources.get(m.geometry)?.kind === 'elevation', 'Grundriss fehlt')
-      ensure((m.footprint === 'complex') === !!m.additions, 'Gebäudeteile passen nicht zur Epoche')
-      for (const id of [m.south, ...Object.values(m.additions ?? {})])
-        ensure(sources.get(id)?.kind === 'photo', 'Fassadenfoto fehlt')
+    ensure(m.images.length && new Set(m.images).size === m.images.length, 'Ungültige Bildauswahl')
+    for (const id of m.images) {
+      const image = sources.get(id)
+      ensure(image?.file && image.date.startsWith(String(m.year)), 'Aufnahme fehlt oder falsch datiert')
     }
   }
-  const assigned = new Set<number>()
+  ensure(place.models.length, 'Keine Bauzustände')
+  previous = 0
   const models = new Set<string>()
   for (const model of place.models) {
     ensure(/^[a-z0-9-]+$/.test(model.id) && !models.has(model.id), 'Ungültiges Detailmodell')
     models.add(model.id)
     ensure(model.title.trim() && model.provenance.trim() && model.note.trim(), 'Modellbeschreibung fehlt')
-    ensure(model.years.includes(model.year), 'Referenzjahr fehlt')
-    for (const year of model.years) {
-      ensure(place.moments.some((m) => m.year === year) && !assigned.has(year), 'Ungültiges Vergleichsjahr')
-      assigned.add(year)
-    }
+    ensure(Number.isInteger(model.year) && model.year > previous, 'Bauzustände doppelt oder unsortiert')
+    previous = model.year
     const refs = model.references.map((id) => sources.get(id))
     ensure(
       refs.every(Boolean) &&
@@ -77,7 +59,6 @@ function validate(place: PlaceDetails, exists: CheckFile) {
       'Modellquellen fehlen',
     )
   }
-  ensure(!models.size || assigned.size === place.moments.length, 'Vergleichsjahre unvollständig')
   for (const group of ['ground', 'air'] as const) {
     const sequence = place.comparisons[group]
     ensure(sequence.length >= 2, 'Vergleich unvollständig')
@@ -107,9 +88,17 @@ export function catalog(places: PlaceDetails[], exists: CheckFile) {
     for (const model of place.models)
       put(base + '/models/' + model.id, { model, sources: resolve(model.references) })
     for (const moment of moments) {
-      put(base + '/years/' + moment.year, { moment, sources: resolve(references(moment)) })
+      put(base + '/years/' + moment.year, { moment, sources: resolve(moment.images) })
     }
-    return { id, title, district, anchor, crs, years: moments.map((m) => m.year) }
+    return {
+      id,
+      title,
+      district,
+      anchor,
+      crs,
+      years: moments.map((m) => m.year),
+      modelYears: place.models.map((m) => m.year),
+    }
   })
   put('places', index)
   return entries as ReadonlyMap<string, string>

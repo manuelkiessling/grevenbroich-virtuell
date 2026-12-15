@@ -5,7 +5,7 @@
 Das Schloss liegt in ETRS89 / UTM 32N (EPSG:25832). Sein Modellursprung ist
 E 331117, N 5662166. Eine Papiereinheit entspricht acht Metern. Die
 perspektivische Ansicht arbeitet direkt in Metern, mit +X nach Osten, +Y nach
-oben und +Z nach Süden. Die lokale Bezugshöhe liegt bei 51 Metern.
+oben und +Z nach Süden. Die Papierplatte hat ihre Bezugshöhe bei 51,5 Metern über NHN.
 
 Die amtlichen Stützpunkte stammen aus der
 [CityGML-Kachel LoD2 32 331 5662](https://www.opengeodata.nrw.de/produkte/geobasis/3dg/lod2_gml/lod2_gml/LoD2_32_331_5662_1_NW.gml)
@@ -28,17 +28,15 @@ Südwestgiebel. Wege, Bäume, Fenster und Farben sind gestalterische Annäherung
 ## Das Detailmodell
 
 Im **Detailmodell** liefern die Gebäudeumringe den Maßstab. Die Fotos dienen
-als Vorlagen für Proportionen, Öffnungen und Materialien. Die Darstellung
-verwendet keine projizierten Fotos. **Foto-3D** erlaubt den Vergleich mit den
-bisherigen Rekonstruktionen und der 3D-Aufnahme von 2025 aus derselben Kamera.
-Mit dem Südwestgiebel im Jahr 2008 lässt sich das besonders gut ausprobieren.
+als Vorlagen für Proportionen, Öffnungen und Materialien. Über den
+Bildvergleich lassen sich die Originalaufnahmen ansehen.
 
-| Modell | Zuordnung im Vergleich | Was belegt und was ergänzt ist |
+| Modell | Referenzjahr | Was belegt und was ergänzt ist |
 | --- | --- | --- |
-| Palas | 1909 und 1954 | Das Foto von 1909 zeigt den Giebel und einen Teil der Seitenwand. Farbgebung und Rückseite sind geschätzt. Frühere Anbauten fehlen. |
-| Ensemble | Verfügbare Jahre ab 1968 | Der heutige Grundriss und Fotos von 2008 bis 2013 bestimmen die Baukörper und Fassaden. Gleiche Geometrie für alle zugeordneten Jahre. |
+| Palas | 1909 | Das Foto von 1909 zeigt den Giebel und einen Teil der Seitenwand. Farbgebung und Rückseite sind geschätzt. Frühere Anbauten fehlen. |
+| Ensemble | 2025 | Der heutige Grundriss und Fotos von 2008 bis 2013 bestimmen die Baukörper und Fassaden. |
 
-Die Jahreszahl bezeichnet hier das Vergleichsjahr. Die Fensterteilungen,
+Die Fensterteilungen,
 Laibungstiefen und Anordnung der Bauteile sind von Hand angenähert. Der
 Schlossplatz mit Bäumen, Leuchten und Sitzgelegenheiten ist eine frei
 gestaltete Umgebung. Die Schirme im Hof sind dem Foto der Nordfassade
@@ -57,14 +55,6 @@ Der Wechsel der Detailmodelle dauert 2,35 Sekunden. Die Kamera lässt sich
 währenddessen frei bewegen. Ein Klick in die Gegenrichtung kehrt die Bewegung
 an der aktuellen Position um. Wer im Betriebssystem reduzierte Bewegung
 gewählt hat, springt unmittelbar zum Ziel.
-
-In **Foto-3D** sind nur Wände und Dächer getrennt. Fenster und Türen sind hier
-Teil des Fotos. Bei gleicher Gebäudegeometrie blenden die Aufnahmen kurz
-ineinander über. Das amtliche Mesh von 2025 enthält keine Bauteilgruppen.
-Beim Wechsel zwischen verschiedenen Bauzuständen dient die zeitlich nächste
-Foto-Rekonstruktion desselben Bauzustands als Zwischenstufe. Danach ist wieder
-die gewählte Originalgeometrie zu sehen. Bei fehlender Zwischenstufe bleibt es
-bei einer Überblendung.
 
 ### Umsetzung und Prüfung
 
@@ -93,26 +83,13 @@ bei einer Überblendung.
   Übergang sowie das Ausbleiben von Fotoanfragen beim ersten Öffnen der
   Detailmodelle.
 
-## Drei unterschiedliche Arten von Belegen
+## Bildbelege
 
-1. **3D-Mesh vom 6. April 2025.** Der [Dienst von Geobasis NRW](https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und-dienste/luftbild-und-satellitenbildinformationen/aktuelle-luftbild-und-5)
-   liefert die aus Luftaufnahmen abgeleiteten Dreiecke und ihre Fototexturen.
-   Die [Blockmetadaten](https://www.opengeodata.nrw.de/produkte/geobasis/lusat/akt/3dmesh/3dmesh/mesh_meta.zip)
-   weisen den Standort dem Block `Mesh_DD1442T23_nw_2025` zu.
-   `tools/import-mesh.ts` liest aus der I3S-Ebene 0 fünf Blattknoten,
-   rechnet die relativen Koordinaten auf die lokale Bezugshöhe um und
-   reduziert die Geometrie auf den Schlosskomplex samt schmalem Rand.
-   Die Umgebung ist ein ebenes Orthophoto. Steile Flächen, Vegetation und
-   verschattete Fassaden bleiben unschärfer als die Dächer.
-2. **Historische Aufnahmen.** 1909 und 1954 teilen sich dieselbe vereinfachte
-   Geometrie und dasselbe Bildmaterial. Das Foto von 1909 belegt den Giebel.
-   Die Rückseite ist ergänzt. Zwischen 1954 und 1968 kommen die Westflügel
-   hinzu. Die [Baugeschichte](https://de.wikipedia.org/wiki/Altes_Schloss_(Grevenbroich))
-   beschreibt die Erweiterungen bis 1958. Ab 1968 dient die heutige
-   Grundform als Näherung. Die Zwischenjahre zeigen vor allem Veränderungen
-   des Umfelds und der Dachflächen. Die Anwendung stellt keine lückenlose
-   historische Vermessung dar.
-3. **Bildvergleich.** Die Giebelfotos sind am Baukörper ausgerichtet. Wegen
+1. **Historische Aufnahmen.** Das Foto von 1909 belegt den Giebel.
+   Die Rückseite ist ergänzt. Zwischen den Luftbildern von 1954 und 1968
+   kommen die Westflügel hinzu. Die [Baugeschichte](https://de.wikipedia.org/wiki/Altes_Schloss_(Grevenbroich))
+   beschreibt die Erweiterungen bis 1958.
+2. **Bildvergleich.** Die Giebelfotos sind am Baukörper ausgerichtet. Wegen
    verschiedener Standpunkte fallen ihre Perspektiven auseinander. Die
    Luftbilder nutzen denselben 150 × 120 Meter großen Ausschnitt, Norden
    oben, Begrenzung `331044,5662104,331194,5662224`, 1100 × 880 Pixel.
@@ -132,7 +109,7 @@ Quellen. Die vorbereiteten Bilder sind unter `public/schloss/` abgelegt.
   von 1954 und 1968 stammen von Geobasis NRW, Urheber Hansa Luftbild AG,
   Eigentümer Landesarchiv NRW, Bestand RW 0230,
   [DL-DE BY 2.0](https://www.govdata.de/dl-de/by-2-0). Bildausschnitte über WMS.
-  Spätere Luftbilder und das 3D-Mesh stammen von Geobasis NRW,
+  Spätere Luftbilder stammen von Geobasis NRW,
   [DL-DE Zero 2.0](https://www.govdata.de/dl-de/zero-2-0).
 - [Giebel 1909](https://commons.wikimedia.org/wiki/File:5722433.Erwin_Quedenfeldt.jpg),
   Erwin Quedenfeldt, ULB Düsseldorf, Nr. 5722433, gemeinfrei.
@@ -147,8 +124,5 @@ Quellen. Die vorbereiteten Bilder sind unter `public/schloss/` abgelegt.
   Foto von Käthe und Bernd Limburg, [www.limburg-bernd.de](http://www.limburg-bernd.de),
   Ausschnitt Sir Gawain, [CC BY-SA 3.0 DE](https://creativecommons.org/licenses/by-sa/3.0/de/deed.de).
 
-Die Bodenfotos wurden als WebP gespeichert, zum Teil verkleinert und für
-die Ansicht „Foto-3D“ ausschnittweise auf Wandflächen projiziert. Der Renderer
-passt Helligkeit und Farbwirkung an. Die bearbeiteten Fotoanteile stehen
-weiter unter der jeweils genannten Lizenz. Der Bildvergleich greift auf
-die separat gespeicherten Aufnahmen ohne die Lichtberechnung des Modells zu.
+Die Bodenfotos wurden als WebP gespeichert und zum Teil verkleinert.
+Die Bilddateien stehen unter der jeweils genannten Lizenz.

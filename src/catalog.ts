@@ -1,4 +1,4 @@
-import { references, type PlaceDetails, type Source } from './domain/catalog.ts'
+import type { PlaceDetails, Source } from './domain/catalog.ts'
 import { schloss } from './world/plate.ts'
 
 let cached: Promise<PlaceDetails> | undefined
@@ -8,7 +8,7 @@ export function getCastle() {
       .then(async (response) => {
         if (!response.ok) throw Error('Kein Katalog')
         const data: PlaceDetails = await response.json()
-        if (data.id !== schloss.id || !data.moments.length) throw Error('Unbekannter Ort')
+        if (data.id !== schloss.id || !data.models.length) throw Error('Unbekannter Ort')
         return data
       })
       .catch((e) => {
@@ -25,7 +25,7 @@ function link(text: string, url: string) {
   a.textContent = text
   return a
 }
-export async function credits(year?: number, selection?: string[], modelId?: string) {
+export async function credits(selection?: string[], modelId?: string) {
   const dialog = document.querySelector<HTMLDialogElement>('#sources')!
   const body = dialog.querySelector<HTMLElement>('#records')!
   const paragraph = (text: string, tag = 'p') => {
@@ -39,18 +39,14 @@ export async function credits(year?: number, selection?: string[], modelId?: str
   dialog.scrollTop = 0
   try {
     const place = await getCastle()
-    const moment = place.moments.find((m) => m.year === year)
     const model = place.models.find((m) => m.id === modelId)
-    const keys = model?.references ?? (moment ? references(moment) : selection)
+    const keys = model?.references ?? selection
     if (model) {
       paragraph('Detailmodell · ' + model.title, 'h3')
       paragraph(model.note)
       paragraph(
         'Die Bilder dienen als Vorlagen. Geometrie, Materialien und Licht wurden für die 3D-Ansicht neu erstellt.',
       )
-    } else if (moment) {
-      paragraph(year + ' · ' + (moment.kind === 'survey' ? '3D-Aufnahme' : 'Rekonstruktion'), 'h3')
-      paragraph(moment.note)
     } else if (selection) {
       paragraph(
         selection.includes('archive')
@@ -60,10 +56,12 @@ export async function credits(year?: number, selection?: string[], modelId?: str
     } else {
       paragraph('Papierstadt · Innenstadt', 'h3')
       paragraph(
-        'Die Innenstadt zeigt einen Ausschnitt von 1.240 × 1.120 Metern. Gebäude und Dachformen stammen aus dem 3D-Gebäudemodell, Straßen, Erft, Grünflächen, Gleise und Brücken aus dem Liegenschaftskataster. Gelände, Fassaden und Bäume sind vereinfacht.',
+        'Die Innenstadt zeigt einen Ausschnitt von 1.240 × 1.120 Metern. Gebäude und Dachformen stammen aus dem 3D-Gebäudemodell, Straßen, Erft, Grünflächen, Gleise und Brücken aus dem Liegenschaftskataster. Das Geländemodell DGM1 von 2022 ist leicht geglättet und maßstäblich. Der Schlossplatz ist eingeebnet. Häuser und Bäume sind vereinfacht.',
       )
       const p = paragraph('Geobasis NRW · ')
       p.append(
+        link('DGM1', 'https://www.opengeodata.nrw.de/produkte/geobasis/hm/dgm1_tiff/dgm1_tiff/'),
+        ' · ',
         link('LoD2', 'https://www.opengeodata.nrw.de/produkte/geobasis/3dg/lod2_gml/lod2_gml/'),
         ' · ',
         link(
@@ -92,7 +90,7 @@ export async function credits(year?: number, selection?: string[], modelId?: str
     for (const s of place.sources) if (!keys || keys.includes(s.id)) entry(s)
     if (!model)
       paragraph(
-        'Bodenfotos über Wikimedia Commons, als WebP gespeichert. In der Fotoansicht sind Bildausschnitte auf Fassaden projiziert und in der Helligkeit angepasst. Bearbeitete Fotoanteile behalten die genannte Lizenz.',
+        'Bodenfotos über Wikimedia Commons, als WebP gespeichert. Bearbeitete Fotoanteile behalten die genannte Lizenz.',
       )
   } catch {
     paragraph('Quellen konnten nicht geladen werden. Bitte erneut öffnen.')

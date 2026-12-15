@@ -1,3 +1,4 @@
+import { approachFactor, panGround } from '../navigation.ts'
 import type { Range } from '../architecture/parts.ts'
 import type { Material } from '../architecture/format.ts'
 import { clamp, cross, dot, type Point } from '../math.ts'
@@ -7,17 +8,33 @@ import { clamp, cross, dot, type Point } from '../math.ts'
 export type Layer = {
   vertices: Float32Array
   image: HTMLImageElement
-  atlas?: boolean
   ranges?: Range[]
   dynamic?: boolean
   shading?: Float32Array
   side?: -1 | 1
   detail?: { coords: Float32Array; image: HTMLImageElement; period: number; material: Material }
-  light?: number
-  terrain?: boolean
-  surface?: HTMLCanvasElement
 }
-export type Orbit = { yaw: number; tilt: number; zoom: number; center: Point; perspective?: number }
+export type Orbit = {
+  yaw: number
+  tilt: number
+  zoom: number
+  center: Point
+  distance?: number
+  perspective?: number
+}
+export const defaultDistance = 88
+export const bounds = [-28, -19, 22, 23] as const
+export function travelOrbit(o: Orbit, right: number, forward: number, w: number, h: number) {
+  const pixels = o.zoom * Math.min(w / 75, h / 54)
+  if (right) o.center = panGround(o.center, o.yaw, right / pixels, 0, bounds)
+  if (!forward) return
+  // Change eye position, not the lens. With a fixed focal length, objects
+  // at different depths change apparent size by different amounts.
+  const from = o.distance ?? defaultDistance
+  const lens = from * o.zoom
+  o.distance = clamp(from / approachFactor(forward), Math.max(36, lens / 5.2), Math.min(150, lens / 0.73))
+  o.zoom = lens / o.distance
+}
 export function camera(o: Orbit, w: number, h: number) {
   const ca = Math.cos(o.yaw),
     sa = Math.sin(o.yaw),
@@ -25,7 +42,7 @@ export function camera(o: Orbit, w: number, h: number) {
   const right: Point = [ca, 0, -sa],
     eye: Point = [sa * ct, Math.sin(o.tilt), ca * ct]
   const up = cross(eye, right)
-  const distance = 88
+  const distance = o.distance ?? defaultDistance
   const focal = distance * Math.min(w / 75, h / 54) * o.zoom
   const row = (v: Point, scale: number, add = 0) => [
     scale * v[0],
@@ -43,16 +60,11 @@ export function reflection(layer: Layer, pose: Orbit) {
     : [0, 0]
 }
 type Pixels = { width: number; height: number; data: Uint8ClampedArray }
-type Texture = HTMLImageElement | HTMLCanvasElement
+type Texture = HTMLImageElement
 const textures = new WeakMap<Texture, Pixels>()
 function read(image: Texture) {
   let tex = textures.get(image)
   if (tex) return tex
-  if (image instanceof HTMLCanvasElement) {
-    const map = image.getContext('2d')!.getImageData(0, 0, image.width, image.height)
-    textures.set(image, map)
-    return map
-  }
   const surface = document.createElement('canvas')
   const w = (surface.width = image.naturalWidth),
     h = (surface.height = image.naturalHeight)
@@ -98,17 +110,14 @@ export function raster(canvas: HTMLCanvasElement) {
       uv = new Float64Array(15)
     const ppm = Math.min(w / 75, h / 54) * pose.zoom
     for (const layer of layers) {
-      const terrain = layer.terrain
       const [rx, ry] = reflection(layer, pose)
       const detail = layer.detail
       const tex = detail && tile(detail.image, detail.period * ppm)
       const side = tex?.width ?? 0
       const mask = side - 1
       const cutout = detail?.material === 'canopy'
-      const fast = moving && layer.atlas
       const v = layer.vertices
-      const { width: tw, height: th, data } = read(layer.surface ?? layer.image)
-      const gain = layer.light ?? 1
+      const { width: tw, height: th, data } = read(layer.image)
       for (let i = 0; i < v.length; i += 15) {
         let near = false
         for (let j = 0; j < 15; j += 5) {
@@ -153,7 +162,7 @@ export function raster(canvas: HTMLCanvasElement) {
           mid = p[b + 1],
           bottom = p[c + 1]
         if (bottom <= 0 || top >= h || Math.ceil(top) === Math.ceil(bottom)) continue
-        const light = gain * (layer.shading?.[i / 5] ?? 1)
+        const light = layer.shading?.[i / 5] ?? 1
         const ax = p[a],
           dx = p[b] - ax,
           dy = mid - top,
@@ -198,7 +207,7 @@ export function raster(canvas: HTMLCanvasElement) {
             depth[index] = d
             // Charts have a one-pixel guard. While dragging, take one light
             // sample rather than four. Keep filtered material levels active.
-            if (fast) {
+            if (moving) {
               const j = (((t * s) | 0) * tw + ((u * s) | 0)) * 4
               const out = index * 4
               rgb[out] = data[j] * light * (tex ? tex.data[sample] / 128 : 1)
@@ -225,7 +234,7 @@ export function raster(canvas: HTMLCanvasElement) {
                 (data[j] * l0 + data[j + 4] * l1 + data[j + tw * 4] * l2 + data[j + tw * 4 + 4] * l3) *
                 (tex ? tex.data[sample + ch] / 128 : 1)
             }
-            rgb[dest + 3] = terrain ? 2040 * Math.min(tx / tw, ty / th, 1 - tx / tw, 1 - ty / th) : 255
+            rgb[dest + 3] = 255
           }
         }
       }
@@ -240,7 +249,16 @@ export function raster(canvas: HTMLCanvasElement) {
     }
     const rgb = image.data
     if (pass && moving) {
-      const key = [w, h, pose.yaw, pose.tilt, pose.zoom, ...pose.center].join()
+      const key = [
+        w,
+        h,
+        pose.yaw,
+        pose.tilt,
+        pose.zoom,
+        pose.distance,
+        pose.perspective,
+        ...pose.center,
+      ].join()
       let view = cache.get(layers)
       if (!view || view.key !== key) {
         view = { key, frames: new Map() }

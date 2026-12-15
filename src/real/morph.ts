@@ -14,7 +14,7 @@ function inventory(layers: Layer[]) {
   return { keys, volumes: measure(layers) }
 }
 
-export function morph(before: Layer[], after: Layer[], lightingOnly = false) {
+export function morph(before: Layer[], after: Layer[]) {
   const a = inventory(before),
     b = inventory(after)
   const incoming = [...b.volumes].filter(([key]) => !a.volumes.has(key))
@@ -68,13 +68,8 @@ export function morph(before: Layer[], after: Layer[], lightingOnly = false) {
       })
     }
   }
-  if (lightingOnly) {
-    for (const l of before) layers.push({ ...l, side: -1 })
-    for (const l of after) layers.push({ ...l, side: 1 })
-  } else {
-    prepare(before, -1)
-    prepare(after, 1)
-  }
+  prepare(before, -1)
+  prepare(after, 1)
   return {
     layers,
     duration: moves.length ? (replacing ? 3450 : 2350) : 330,

@@ -1,3 +1,4 @@
+import { clamp } from '../math.ts'
 import { city } from '../world/plate.ts'
 import { frame, views, project } from './camera.ts'
 import type { Renderer, Frame } from './format.ts'
@@ -57,16 +58,24 @@ export function stage(element: HTMLCanvasElement) {
     if (!active) return
     const start = performance.now()
     const triangles = renderer.render(active.batches, view, width, height)
-    const [x, y] = project(frame(camera, w, h), [0, 2.4, 0])
+    const screen = frame(camera, w, h)
+    const [x, y] = project(screen, [0, 2.4, 0])
     const left = w / 2 + x,
       top = h / 2 + y
+    // Size the sign in CSS pixels. A lower render resolution while moving
+    // must never change its size or make the text blink in and out.
+    const scale = Math.min(camera.zoom / 0.35, screen.pixels / 16.5)
+    const expanded = scale >= 1
+    const diameter = 24 + 20 * clamp((scale - 0.1) / 0.9, 0, 1)
+    const inset = expanded ? (w <= 620 ? 97 : 112) : diameter / 2
     target.hidden = left < 12 || left > w - 12 || top < 72 || top > h - 34
+    target.style.setProperty('--diameter', diameter + 'px')
+    target.classList.toggle('compact', !expanded)
     target.style.transform = 'translate(' + left + 'px,' + top + 'px)'
-    target.style.setProperty('--shift', Math.min(w - 109, Math.max(109, left)) - left + 'px')
+    target.style.setProperty('--shift', clamp(left, inset, w - inset) - left + 'px')
     const below = top < Math.min(175, h * 0.5)
     target.classList.toggle('below', below)
     target.style.setProperty('--space', Math.max(28, (below ? h - top : top) - (h < 501 ? 128 : 155)) + 'px')
-    target.classList.toggle('wide', camera.zoom < 0.14)
     target.classList.toggle('close', camera.zoom > 0.75)
     locate.hidden = !target.hidden
     const ms = performance.now() - start

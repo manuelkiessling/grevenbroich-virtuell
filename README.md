@@ -3,21 +3,23 @@
 [Die Grevenbroicher Innenstadt im Browser öffnen](https://manuelkiessling.github.io/grevenbroich-virtuell/)
 
 Die Papierstadt reicht vom Bahnhof bis zum Schlossstadion. Die Erft, die
-Straßen und 2.353 Gebäudeobjekte folgen den offenen Geodaten von Geobasis NRW.
+Straßen, das Gelände und 2.353 Gebäudeobjekte folgen den offenen Geodaten
+von Geobasis NRW. Die Höhen haben denselben Maßstab wie die Entfernungen.
+Die einfachen Häuser bestehen aus unbedrucktem Karton. Am Schloss sind
+auch Fenster und Läden aus einzelnen Papierstücken zusammengesetzt.
 
 ## Vom Stadtmodell ins Alte Schloss
 
-1. Drehe die Stadt und wähle **Zeitreise · Altes Schloss** oder den orangefarbenen
-   Punkt am Dach. Liegt das Schloss außerhalb des Bildes, führt **Zum Schloss**
+1. Wähle die kleine Uhr am Schloss. Beim Näherkommen öffnet sich daraus
+   das Schild **Zeitreise · Altes Schloss**. Liegt das Schloss außerhalb des Bildes, führt **Zum Schloss**
    wieder dorthin.
 2. Die Kamera fliegt zum Schloss. Blickrichtung und Neigung bleiben erhalten.
    Die Stadt blendet aus. Jetzt lässt sich das Ensemble allein erkunden.
 3. Wähle **Hof** und bewege den Zeitregler vom Ensemble zum Palas und zurück.
    Die Westflügel wachsen aus dem Boden, Dächer falten sich auf und Kamine
    folgen. Der Gegenpfeil kehrt die Bewegung auch unterwegs um.
-4. **Foto-3D** eröffnet 19 Zeitstände von 1909 bis 2025. Das Infosymbol neben
-   dem Jahr erklärt die jeweilige Datengrundlage. Das **Detailmodell** hat
-   zwei Bauzustände. Beim Wechsel der Darstellung bleiben Jahr und Blick erhalten.
+4. Das Infosymbol neben dem Jahr erklärt die Vorlagen und Annahmen für den
+   Palas von 1909 und das Ensemble von 2025.
 5. **Bildvergleich** zeigt den Giebel 1909 und 2008 und vier Luftbilder zwischen
    1954 und 2025. Unter **Luftbilder → Papiermodell** lässt sich der
    maßstäbliche Stadtplanausschnitt mit dem Luftbild von 2025 vergleichen.
@@ -26,11 +28,14 @@ Straßen und 2.353 Gebäudeobjekte folgen den offenen Geodaten von Geobasis NRW.
 
 | Aktion | Bedienung |
 | --- | --- |
-| Drehen und neigen | Ziehen mit einem Finger, Maus oder Pfeiltasten |
+| Vorwärts und zurück in Blickrichtung | W und S oder ↑ und ↓ |
+| Seitwärts fahren | A und D oder ← und → |
+| Drehen und neigen | Strg halten und ziehen (Windows und Linux), ⌘ halten und ziehen (macOS). Auch mit Umschalt beim Ziehen oder mit Umschalt und Pfeiltasten bzw. WASD. |
+| Drehen und neigen per Touch | Zwei Finger drehen oder parallel auf und ab streichen |
 | Zoomen | Mausrad, zwei Finger oder Plus und Minus |
-| Verschieben | Rechte Maustaste, Umschalt und Ziehen oder zwei Finger |
+| Verschieben | Mit der Maus oder einem Finger ziehen |
 | Einen Punkt heranholen | Doppelklick |
-| Marktplatz, Bahnhof, Stadtpark, Stadion und Schlossansichten | Ortsauswahl unter der Stadt |
+| Marktplatz, Bahnhof, Stadtpark, Erftufer, Stadion und Schlossansichten | Ortsauswahl unter der Stadt |
 | Zur Übersicht | Haussymbol oder 0 |
 | Aktiven Renderer, Gebäudezahl und Auflösung prüfen | Infosymbol |
 

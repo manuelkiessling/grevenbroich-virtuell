@@ -20,21 +20,17 @@ void main(){
 }`
 const fragment = `#version 300 es
 precision highp float;
-uniform sampler2D photo,material;
+uniform sampler2D atlas,material;
 in vec2 tile;
 in float lighting;
 uniform bool detailed;
-uniform float gain;
-uniform bool terrain;
 in vec2 uv;
 out vec4 color;
 void main(){
-  vec2 edge=min(uv,1.-uv);
-  float a=terrain?clamp(min(edge.x,edge.y)*8.,0.,1.):1.;
   vec4 surface=detailed?texture(material,tile):vec4(0.5,0.5,0.5,1.);
   if(surface.a<0.45)discard;
   vec3 pigment=detailed?surface.rgb*(255./128.):vec3(1.);
-  color=vec4(texture(photo,uv).rgb*gain*a*pigment*lighting,a);
+  color=vec4(texture(atlas,uv).rgb*pigment*lighting,1.);
 }`
 
 /** Hardware path for the real scene only. CPU and GL share the exact
@@ -61,10 +57,8 @@ export function gpu(canvas: HTMLCanvasElement) {
   gl.enable(gl.DEPTH_TEST)
   gl.enableVertexAttribArray(0)
   gl.enableVertexAttribArray(1)
-  const [u, v, w, gain, terrain] = ['u', 'v', 'w', 'gain', 'terrain'].map((s) =>
-    gl.getUniformLocation(program, s),
-  )
-  const textures = new Map<HTMLImageElement | HTMLCanvasElement, WebGLTexture>()
+  const [u, v, w] = ['u', 'v', 'w'].map((s) => gl.getUniformLocation(program, s))
+  const textures = new Map<HTMLImageElement, WebGLTexture>()
   const buffers = new Map<Float32Array, WebGLBuffer>()
   gl.uniform1i(gl.getUniformLocation(program, 'material'), 1)
   const detailed = gl.getUniformLocation(program, 'detailed')
@@ -75,22 +69,22 @@ export function gpu(canvas: HTMLCanvasElement) {
     gl.bufferData(gl.ARRAY_BUFFER, vertices, dynamic ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW)
     buffers.set(vertices, buffer)
   }
-  function texture(image: HTMLImageElement | HTMLCanvasElement, repeat: boolean, atlas = false) {
+  function texture(image: HTMLImageElement, repeat: boolean) {
     if (textures.has(image)) return
     const tex = gl.createTexture()!
     gl.bindTexture(gl.TEXTURE_2D, tex)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, atlas ? gl.LINEAR : gl.LINEAR_MIPMAP_LINEAR)
-    if (!atlas) gl.generateMipmap(gl.TEXTURE_2D)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, repeat ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR)
+    if (repeat) gl.generateMipmap(gl.TEXTURE_2D)
     textures.set(image, tex)
   }
   let active: Layer[] = []
   return (layers: Layer[], pose: Orbit, width: number, height: number, _moving?: boolean, side?: -1 | 1) => {
     if (active !== layers) {
       for (const [img, t] of textures)
-        if (!layers.some((l) => (l.surface ?? l.image) === img || l.detail?.image === img)) {
+        if (!layers.some((l) => l.image === img || l.detail?.image === img)) {
           gl.deleteTexture(t)
           textures.delete(img)
         }
@@ -99,7 +93,7 @@ export function gpu(canvas: HTMLCanvasElement) {
       for (const layer of layers) {
         upload(layer.vertices, layer.dynamic)
         if (layer.shading) upload(layer.shading, true)
-        texture(layer.surface ?? layer.image, false, layer.atlas)
+        texture(layer.image, false)
         if (layer.detail) {
           upload(layer.detail.coords)
           texture(layer.detail.image, true)
@@ -146,11 +140,9 @@ export function gpu(canvas: HTMLCanvasElement) {
         gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 0, 0)
       } else gl.disableVertexAttribArray(2)
       gl.activeTexture(gl.TEXTURE1)
-      gl.bindTexture(gl.TEXTURE_2D, textures.get(layer.detail?.image ?? layer.surface ?? layer.image)!)
+      gl.bindTexture(gl.TEXTURE_2D, textures.get(layer.detail?.image ?? layer.image)!)
       gl.activeTexture(gl.TEXTURE0)
-      gl.uniform1f(gain, layer.light ?? 1)
-      gl.uniform1i(terrain, layer.terrain ? 1 : 0)
-      gl.bindTexture(gl.TEXTURE_2D, textures.get(layer.surface ?? layer.image)!)
+      gl.bindTexture(gl.TEXTURE_2D, textures.get(layer.image)!)
       gl.drawArrays(gl.TRIANGLES, 0, layer.vertices.length / 5)
     }
   }

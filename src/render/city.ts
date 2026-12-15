@@ -1,9 +1,8 @@
 import { STRIDE, type Block } from './format.ts'
 import { city, schloss, toModel } from '../world/plate.ts'
-import type { Point } from '../math.ts'
 
 // Quantised city polygons. Expand only once after decompression. One paper
-// colour per polygon, one pair of print coordinates per corner.
+// colour per polygon, one pair of material coordinates per corner.
 export function decodeCity(bytes: ArrayBuffer) {
   const view = new DataView(bytes)
   if (view.getUint32(0) !== 0x47565031) throw Error('Ungültige Stadtplatte')
@@ -24,6 +23,8 @@ export function decodeCity(bytes: ArrayBuffer) {
     const end = i + 16 + view.getUint32(i + 12, true),
       start = at / STRIDE
     i += 16
+    let minY = Infinity,
+      maxY = -Infinity
     while (i < end) {
       const n = view.getUint8(i)
       if (n !== 3 && n !== 4) throw Error('Ungültige Papierfläche')
@@ -36,6 +37,8 @@ export function decodeCity(bytes: ArrayBuffer) {
         const x = pos(j),
           y = pos(j + 2),
           z = pos(j + 4)
+        minY = Math.min(minY, y)
+        maxY = Math.max(maxY, y)
         data[at++] = x
         data[at++] = y
         data[at++] = z
@@ -49,10 +52,12 @@ export function decodeCity(bytes: ArrayBuffer) {
       }
       i += n * 8
     }
-    if (i !== end || l > r || t > bottom) throw Error('Ungültiger Stadtblock')
+    if (i !== end || l > r || t > bottom || minY > maxY) throw Error('Ungültiger Stadtblock')
     blocks.push({
       start,
       count: at / STRIDE - start,
+      y: (minY + maxY) / 2,
+      dy: (maxY - minY) / 2,
       x: (l + r) / 2,
       z: (t + bottom) / 2,
       dx: (r - l) / 2,
@@ -64,52 +69,102 @@ export function decodeCity(bytes: ArrayBuffer) {
   return { vertices: data.subarray(0, at), blocks, buildings, trees }
 }
 
-export function board(part: 'ground' | 'edge' | 'shadow') {
-  const v: number[] = []
-  const [w, s, e, n] = city.bounds
-  const [a, , b] = toModel(schloss, w, n, schloss.unitsPerMetre),
-    [c, , d] = toModel(schloss, e, s, schloss.unitsPerMetre)
-  const rect = (y: number, p = 0): Point[] => [
-    [a - p, y, b - p],
-    [c + p, y, b - p],
-    [c + p, y, d + p],
-    [a - p, y, d + p],
-  ]
-  function quad(pts: Point[], tint: number[]) {
-    for (const i of [0, 1, 2, 0, 2, 3]) {
-      const [x, y, z] = pts[i]
-      const u =
-        part === 'shadow'
-          ? i === 0 || i === 3
-            ? 0.002
-            : 0.998
-          : part === 'edge'
-            ? 0.97
-            : i === 0 || i === 3
-              ? 0.00025
-              : 0.99975
-      const t =
-        part === 'shadow' ? (i < 2 ? 0.002 : 0.998) : part === 'edge' ? 0.97 : i < 2 ? 0.00025 : 0.99975
-      v.push(x, y, z, u, t, ...tint, x * 0.56 + y, y * 0.55 + z * 0.56)
-    }
-  }
-  if (part === 'shadow') quad(rect(-2.01, 12), [0, 0, 0])
-  else if (part === 'ground') quad(rect(-0.004), [0.945, 0.94, 0.936])
-  else {
-    let top = rect(-0.004)
-    for (const [h, r, g, b] of [
-      [-0.35, 0.65, 0.71, 0.29],
-      [-0.54, 0.99, 0.86, 0.54],
-      [-1.85, 0.78, 0.54, 0.32],
-      [-2, 0.58, 0.35, 0.2],
-    ]) {
-      const low = rect(h)
-      for (let i = 0; i < 4; i++) {
-        const j = (i + 1) % 4
-        quad([top[i], top[j], low[j], low[i]], [r, g, b])
+const [west, south, east, north] = city.bounds
+const [x0, , z0] = toModel(schloss, west, north, schloss.unitsPerMetre)
+const [x1, , z1] = toModel(schloss, east, south, schloss.unitsPerMetre)
+
+// Each cut carries a single paper colour. The second texture contains only
+// lighting and is registered to the entire board, including its cut edges.
+export function decodeTerrain(bytes: ArrayBuffer) {
+  const view = new DataView(bytes)
+  if (view.getUint32(0) !== 0x47565431) throw Error('Ungültiges Gelände')
+  const count = view.getUint32(4, true)
+  const blocks: Block[] = []
+  const triangles = view.getUint32(8, true)
+  if (!triangles || triangles > bytes.byteLength / 6) throw Error('Ungültige Geländeflächen')
+  const data = new Float32Array(triangles * 3 * STRIDE)
+  const pos = (k: number) => (view.getInt16(k, true) / 32) * schloss.unitsPerMetre
+  let offset = 12,
+    at = 0
+  for (let block = 0; block < count; block++) {
+    const n = view.getUint16(offset, true),
+      faces = view.getUint16(offset + 2, true)
+    if (!n || !faces) throw Error('Leeres Geländestück')
+    const table = offset + 4,
+      start = at / STRIDE
+    offset = table + n * 6
+    let l = Infinity,
+      r = -Infinity,
+      t = Infinity,
+      b = -Infinity,
+      low = Infinity,
+      high = -Infinity
+    for (let i = 0; i < faces; i++) {
+      const corners = view.getUint8(offset)
+      if (corners !== 3 && corners !== 4) throw Error('Ungültiger Zuschnitt')
+      const red = view.getUint8(offset + 1) / 255,
+        green = view.getUint8(offset + 2) / 255,
+        blue = view.getUint8(offset + 3) / 255
+      offset += 4
+      for (let j = 0; j < (corners === 3 ? 3 : 6); j++) {
+        const index = view.getUint16(offset + 2 * (j < 3 ? j : j === 3 ? 0 : j - 2), true)
+        if (index >= n) throw Error('Unbekannter Geländepunkt')
+        const k = table + index * 6
+        const x = pos(k),
+          y = pos(k + 2),
+          z = pos(k + 4)
+        l = Math.min(l, x)
+        r = Math.max(r, x)
+        t = Math.min(t, z)
+        b = Math.max(b, z)
+        low = Math.min(low, y)
+        high = Math.max(high, y)
+        data[at++] = x
+        data[at++] = y
+        data[at++] = z
+        data[at++] = Math.min(0.99975, Math.max(0.00025, (x - x0) / (x1 - x0)))
+        data[at++] = Math.min(0.99975, Math.max(0.00025, (z - z0) / (z1 - z0)))
+        data[at++] = red
+        data[at++] = green
+        data[at++] = blue
+        data[at++] = x * 0.56 + y
+        data[at++] = z * 0.56 + y * 0.55
       }
-      top = low
+      offset += 2 * corners
     }
+    blocks.push({
+      start,
+      count: at / STRIDE - start,
+      x: (l + r) / 2,
+      y: (low + high) / 2,
+      z: (t + b) / 2,
+      dx: (r - l) / 2,
+      dy: (high - low) / 2,
+      dz: (b - t) / 2,
+      small: false,
+    })
   }
-  return Float32Array.from(v)
+  if (at !== data.length || offset !== bytes.byteLength) throw Error('Ungültiges Gelände')
+  return { vertices: data, blocks }
+}
+
+export function boardShadow() {
+  const data = []
+  for (const i of [0, 1, 2, 0, 2, 3]) {
+    const left = i === 0 || i === 3,
+      top = i < 2
+    data.push(
+      left ? x0 - 12 : x1 + 12,
+      -2.01,
+      top ? z0 - 12 : z1 + 12,
+      left ? 0.002 : 0.998,
+      top ? 0.002 : 0.998,
+      0,
+      0,
+      0,
+      0,
+      0,
+    )
+  }
+  return Float32Array.from(data)
 }

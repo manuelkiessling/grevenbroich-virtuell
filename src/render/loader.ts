@@ -1,8 +1,8 @@
 import { STRIDE, type Batch } from './format.ts'
 import { schloss } from '../world/plate.ts'
-import { board, decodeCity } from './city.ts'
+import { boardShadow, decodeCity, decodeTerrain } from './city.ts'
 
-async function print(url: string) {
+async function bitmap(url: string) {
   const image = new Image()
   image.src = url
   await image.decode()
@@ -17,22 +17,22 @@ async function binary(url: string, zipped = false) {
 }
 export async function load() {
   const base = './generated/' + schloss.paper
-  const [light, data, texture, mesh, map, shadow] = await Promise.all([
-    print(base + '.png'),
+  const [light, data, texture, mesh, terrain, lightmap, shadow] = await Promise.all([
+    bitmap(base + '.png'),
     binary(base + '.bin'),
-    print('./innenstadt/druck.png'),
-    binary('./innenstadt/stadt.bin', true).then(decodeCity),
-    print('./innenstadt/boden.webp'),
-    print('./innenstadt/schatten.png'),
+    bitmap('./generated/karton.png'),
+    binary('./innenstadt/karton.bin', true).then(decodeCity),
+    binary('./innenstadt/gelaende.bin', true).then(decodeTerrain),
+    bitmap('./innenstadt/licht.webp'),
+    bitmap('./innenstadt/schatten.png'),
   ])
   if (!data.byteLength || data.byteLength % (3 * 4 * STRIDE)) throw Error('Modell beschädigt')
   const castle = { vertices: new Float32Array(data), light }
   const batches: Batch[] = [
     castle,
     { ...mesh, light: texture },
-    { vertices: board('edge'), light: texture },
-    { vertices: board('ground'), light: map },
-    { vertices: board('shadow'), light: shadow, shadow: true },
+    { ...terrain, light: lightmap },
+    { vertices: boardShadow(), light: shadow, shadow: true },
   ]
   return { batches, buildings: mesh.buildings }
 }

@@ -1,3 +1,4 @@
+import { PNG } from 'pngjs'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { strict as assert } from 'node:assert'
@@ -60,7 +61,21 @@ assert.ok(Number.isInteger(triangles) && triangles <= 1200)
 assert.ok(texture.readUInt32BE(16) <= 2048 && texture.readUInt32BE(20) <= 2048)
 assert.ok(paperBytes <= 650 * 1024, 'Budget des Papierschlosses überschritten')
 const cityBytes = readdirSync('dist/innenstadt').reduce((total, f) => total + size('innenstadt/' + f), 0)
-const firstLoad = cityBytes + paperBytes
+const card = PNG.sync.read(raw('generated/karton.png'))
+assert.equal(card.width, 512)
+assert.equal(card.height, 512)
+for (let i = 0; i < card.data.length; i += 4) {
+  const light = card.data[i]
+  assert.ok(
+    light >= 215 &&
+      light <= 247 &&
+      light === card.data[i + 1] &&
+      light === card.data[i + 2] &&
+      card.data[i + 3] === 255,
+    'Karton darf nur leichte Helligkeitsunterschiede enthalten',
+  )
+}
+const firstLoad = cityBytes + paperBytes + size('generated/karton.png')
 console.log('Innenstadt einschließlich Oberfläche und Schloss', Math.ceil(firstLoad / 1024), 'KiB')
 assert.ok(firstLoad <= 2550 * 1024, 'Transferbudget der Innenstadt überschritten')
 for (const { id } of castle.models) {
@@ -87,14 +102,11 @@ const photographs = readdirSync('dist/schloss')
 console.log('Fotos separat', Math.round(photographs / 1024), 'KiB')
 assert.ok(photographs <= 1200 * 1024, 'Budget der Schlossfotos überschritten')
 
-for (const [dir, budget] of [
-  ['mesh', 1050],
-  ['epochen', 3000],
-] as const) {
-  const folder = 'schloss/' + dir + '/'
+{
+  const folder = 'schloss/epochen/'
   const bytes = readdirSync('dist/' + folder).reduce((n, f) => n + size(folder + f), 0)
-  assert.ok(bytes < budget * 1024, 'Transferbudget ' + dir + ' überschritten')
-  console.log(dir, Math.ceil(bytes / 1024), 'KiB auf Abruf')
+  assert.ok(bytes < 3000 * 1024, 'Transferbudget des Bildarchivs überschritten')
+  console.log('Bildarchiv', Math.ceil(bytes / 1024), 'KiB auf Abruf')
 }
 
 // The HTTP backend and the static export expose the same representation.
