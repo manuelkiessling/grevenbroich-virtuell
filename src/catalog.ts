@@ -25,7 +25,7 @@ function link(text: string, url: string) {
   a.textContent = text
   return a
 }
-export async function credits(year?: number, selection?: string[]) {
+export async function credits(year?: number, selection?: string[], modelId?: string) {
   const dialog = document.querySelector<HTMLDialogElement>('#sources')!
   const body = dialog.querySelector<HTMLElement>('#records')!
   const paragraph = (text: string, tag = 'p') => {
@@ -40,8 +40,15 @@ export async function credits(year?: number, selection?: string[]) {
   try {
     const place = await getCastle()
     const moment = place.moments.find((m) => m.year === year)
-    const keys = moment ? references(moment) : selection
-    if (moment) {
+    const model = place.models.find((m) => m.id === modelId)
+    const keys = model?.references ?? (moment ? references(moment) : selection)
+    if (model) {
+      paragraph('Detailmodell · ' + model.title, 'h3')
+      paragraph(model.note)
+      paragraph(
+        'Die Bilder dienen als Vorlagen. Geometrie, Materialien und Licht wurden für die 3D-Ansicht neu erstellt.',
+      )
+    } else if (moment) {
       paragraph(year + ' · ' + (moment.kind === 'survey' ? '3D-Aufnahme' : 'Rekonstruktion'), 'h3')
       paragraph(moment.note)
     } else if (selection) {
@@ -65,9 +72,10 @@ export async function credits(year?: number, selection?: string[]) {
       )
     }
     for (const s of place.sources) if (!keys || keys.includes(s.id)) entry(s)
-    paragraph(
-      'Bodenfotos über Wikimedia Commons, als WebP gespeichert. Für die 3D-Ansichten sind Bildausschnitte auf Fassaden projiziert und in der Helligkeit angepasst. Bearbeitete Fotoanteile behalten die genannte Lizenz.',
-    )
+    if (!model)
+      paragraph(
+        'Bodenfotos über Wikimedia Commons, als WebP gespeichert. In der Fotoansicht sind Bildausschnitte auf Fassaden projiziert und in der Helligkeit angepasst. Bearbeitete Fotoanteile behalten die genannte Lizenz.',
+      )
   } catch {
     paragraph('Quellen konnten nicht geladen werden. Bitte erneut öffnen.')
   }

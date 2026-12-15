@@ -127,7 +127,8 @@
         <canvas
           id="live"
           tabindex="0"
-          aria-label="Schloss in 3D. Ziehen oder Pfeiltasten zum Drehen, Mausrad oder zwei Finger zum Zoomen."
+          title="Doppelklick auf ein Detail zum Heranholen"
+          aria-label="Schloss in 3D. Ziehen oder Pfeiltasten zum Drehen, Mausrad oder zwei Finger zum Zoomen. Doppelklick auf ein Detail zum Heranholen."
         ></canvas>
         <div class="journey-header">
           <form method="dialog">
@@ -144,6 +145,10 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M9 5H3v14h6m6 0h6V5h-6" /></svg>
             Bildvergleich
           </button>
+        </div>
+        <div class="switches" id="technique" role="group" aria-label="3D-Darstellung">
+          <button id="detail-view" aria-pressed="true">Detailmodell</button>
+          <button id="photo-view" aria-pressed="false">Foto-3D</button>
         </div>
         <div id="journey-loading" role="status" hidden></div>
         <div class="journey-bottom">
@@ -168,7 +173,7 @@
           <div class="timebar">
             <div class="date-block">
               <output id="date" for="time"></output>
-              <button id="evidence" aria-label="Aufnahme und Quellen">
+              <button id="evidence" aria-label="Herkunft und Quellen">
                 <span id="quality"></span>
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <circle cx="12" cy="12" r="9" />

@@ -36,12 +36,29 @@ einem Unterpfad funktioniert.
 | `/api/v1/places/altes-schloss.json` | Vollständiger Ort mit Quellen, Kartenausschnitt, Jahren und Bildreihen |
 | `/api/v1/places/altes-schloss/years/1909.json` | Bauzustand des Palas, verwendete Quellen und Grenzen der Rekonstruktion |
 | `/api/v1/places/altes-schloss/years/2025.json` | Aufnahme, zugehöriges Luftbild und Paare aus Geometrie und Textur |
+| `/api/v1/places/altes-schloss/models/palas.json` | Früher Bauzustand mit Referenzjahr, zugeordneten Jahren und Vorlagen |
+| `/api/v1/places/altes-schloss/models/castle.json` | Heutiges Ensemble mit denselben Angaben |
 | `/api/v1/places/altes-schloss/comparisons.json` | Zwei zeitlich geordnete Bildreihen mit Quellen |
 
 Die Endung `.json` gehört zum Vertrag. Für alle Zeitpunkte gibt es eine
 eigene Jahresressource. Die Zeitachse verwendet so viele gleich breite
 Schritte, wie es Übergänge zwischen belegten Zeitpunkten gibt. Ein Schritt
 entspricht je nach Datenlage unterschiedlich vielen Kalenderjahren.
+
+## Detailmodelle und Vergleichsjahre
+
+`moments` verwaltet Zeitstände mit Bildmaterial. Die separate Liste `models`
+beschreibt die räumlich ausgearbeiteten Bauzustände. Eine leere Liste lässt
+die Fotoansicht allein stehen. Sobald Modelle verfügbar sind, muss jeder
+Fotozeitpunkt genau einem Modell zugeordnet sein. Die Referenz `year` muss
+in den Vergleichsjahren `years` enthalten sein. Sie bestimmt das Jahr beim
+Sprung zu einem anderen Bauzustand. Beim Umschalten der Darstellung bleibt
+ein bereits gewähltes Vergleichsjahr erhalten.
+
+`references` verweist auf mindestens ein Fassadenfoto und eine Geodatenquelle.
+Die Modellkennung bezeichnet auch die beim Build erzeugten Dateien unter
+`generated/`. Der Build prüft ihre Lesbarkeit, Abmessungen und Gesamtgröße.
+So kann die API die redaktionellen Angaben auch vor dem ersten Build prüfen.
 
 ## Daten ändern
 

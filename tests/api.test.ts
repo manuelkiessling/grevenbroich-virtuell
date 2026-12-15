@@ -35,6 +35,12 @@ test('Fehler im Quellenbestand stoppen den Import vor der Veröffentlichung', ()
   bad((p) => p.comparisons.air.reverse())
   bad((p) => (p.comparisons.ground = ['archive']))
   bad((p) => (p.map.height = 42))
+  bad((p) => p.models[0].references.push('missing'))
+  bad((p) => p.models[1].years.push(1954))
+  bad((p) => p.models[0].years.pop())
+  bad((p) => (p.models[0].year = 1944))
+  bad((p) => (p.models[1].id = '../test'))
+  bad((p) => (p.models[0].references = ['lod2']))
   assert.throws(() => catalog([castle], () => false), /Datei fehlt/)
   assert.throws(() => catalog([castle, castle], () => true), /Doppelter Ort/)
 })
@@ -57,4 +63,14 @@ test('HTTP liefert nur bekannte Zeitstände und unterstützt bedingte GETs', asy
   assert.equal((await fetch(url + '2009.json')).status, 404)
   assert.equal((await fetch(url + '2025.json', { method: 'PUT' })).status, 405)
   assert.equal(await (await fetch(host + '/')).text(), 'static')
+})
+
+test('Modellquellen und Fotojahre sind im Katalog getrennt nachvollziehbar', () => {
+  const data = application('public')
+  for (const m of castle.models) {
+    const { model, sources } = JSON.parse(data.get('api/v1/places/altes-schloss/models/' + m.id + '.json')!)
+    assert.equal(model.year, m.year)
+    assert.deepEqual(new Set(sources.map((source: { id: string }) => source.id)), new Set(m.references))
+    assert.ok(!m.references.includes('scan'))
+  }
 })

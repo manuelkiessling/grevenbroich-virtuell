@@ -1,3 +1,4 @@
+import type { Material } from '../architecture/format.ts'
 import { clamp, cross, dot, type Point } from '../math.ts'
 
 /** Standalone perspective renderer. Metres, not the paper scene's layout units.
@@ -5,6 +6,8 @@ import { clamp, cross, dot, type Point } from '../math.ts'
 export type Layer = {
   vertices: Float32Array
   image: HTMLImageElement
+  atlas?: boolean
+  detail?: { coords: Float32Array; image: HTMLImageElement; period: number; material: Material }
   light?: number
   terrain?: boolean
   surface?: HTMLCanvasElement
@@ -26,6 +29,13 @@ export function camera(o: Orbit, w: number, h: number) {
     add - scale * dot(v, o.center),
   ]
   return { x: row(right, focal), y: row(up, -focal), z: row(eye, -1, distance) }
+}
+// A small view-dependent shift of the reflected sky band on glazing.
+// Opaque materials remain fixed to the building.
+export function reflection(layer: Layer, pose: Orbit) {
+  return layer.detail?.material === 'glass'
+    ? [0.46 * Math.sin(pose.yaw), 0.13 - 0.36 * Math.sin(pose.tilt)]
+    : [0, 0]
 }
 type Pixels = { width: number; height: number; data: Uint8ClampedArray }
 type Texture = HTMLImageElement | HTMLCanvasElement
@@ -49,10 +59,30 @@ function read(image: Texture) {
   return tex
 }
 
+// Only material tiles repeat. Build a filtered level on demand and retain it
+// for the next frame. The light atlas always samples its tightly packed charts 1:1.
+const levels = new WeakMap<HTMLImageElement, Map<number, Pixels>>()
+function tile(image: HTMLImageElement, target: number) {
+  const size = clamp(2 ** Math.round(Math.log2(target)), 8, image.naturalWidth)
+  if (size === image.naturalWidth) return read(image)
+  if (!levels.has(image)) levels.set(image, new Map())
+  const cache = levels.get(image)!
+  if (!cache.has(size)) {
+    const surface = document.createElement('canvas')
+    surface.width = surface.height = size
+    const ctx = surface.getContext('2d')!
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(image, 0, 0, size, size)
+    cache.set(size, ctx.getImageData(0, 0, size, size))
+    surface.width = 0
+  }
+  return cache.get(size)!
+}
+
 export function raster(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext('2d')!
   let image: ImageData, depth: Float32Array
-  return (layers: Layer[], pose: Orbit, w: number, h: number) => {
+  return (layers: Layer[], pose: Orbit, w: number, h: number, moving = false) => {
     if (!image || w !== image.width || h !== image.height) {
       canvas.width = w
       canvas.height = h
@@ -63,9 +93,18 @@ export function raster(canvas: HTMLCanvasElement) {
     const rgb = image.data
     depth.fill(0)
     rgb.fill(0)
-    const p = new Float64Array(15)
+    const p = new Float64Array(15),
+      uv = new Float64Array(15)
+    const ppm = Math.min(w / 75, h / 54) * pose.zoom
     for (const layer of layers) {
       const terrain = layer.terrain
+      const [rx, ry] = reflection(layer, pose)
+      const detail = layer.detail
+      const tex = detail && tile(detail.image, detail.period * ppm)
+      const side = tex?.width ?? 0
+      const mask = side - 1
+      const cutout = detail?.material === 'canopy'
+      const fast = moving && layer.atlas
       const v = layer.vertices
       const { width: tw, height: th, data } = read(layer.surface ?? layer.image)
       const light = layer.light ?? 1
@@ -86,8 +125,13 @@ export function raster(canvas: HTMLCanvasElement) {
           p[j + 2] = r
           p[j + 3] = r * v[i + j + 3] * tw
           p[j + 4] = r * v[i + j + 4] * th
+          if (detail) {
+            const offset = ((i + j) / 5) * 2
+            uv[j] = (detail.coords[offset] + rx) * r * side
+            uv[j + 1] = (detail.coords[offset + 1] + ry) * r * side
+          }
         }
-        if (near) continue
+        if (near || Math.max(p[0], p[5], p[10]) < 0 || Math.min(p[0], p[5], p[10]) >= w) continue
         let a = 0,
           b = 5,
           c = 10
@@ -107,7 +151,7 @@ export function raster(canvas: HTMLCanvasElement) {
         const top = p[a + 1],
           mid = p[b + 1],
           bottom = p[c + 1]
-        if (bottom < 0 || top >= h) continue
+        if (bottom <= 0 || top >= h || Math.ceil(top) === Math.ceil(bottom)) continue
         const ax = p[a],
           dx = p[b] - ax,
           dy = mid - top,
@@ -124,6 +168,8 @@ export function raster(canvas: HTMLCanvasElement) {
         const dd = (p[b + 2] - p[a + 2]) * k1 + (p[c + 2] - p[a + 2]) * k2
         const du = (p[b + 3] - p[a + 3]) * k1 + (p[c + 3] - p[a + 3]) * k2
         const dv = (p[b + 4] - p[a + 4]) * k1 + (p[c + 4] - p[a + 4]) * k2
+        const ds = (uv[b] - uv[a]) * k1 + (uv[c] - uv[a]) * k2
+        const dt = (uv[b + 1] - uv[a + 1]) * k1 + (uv[c + 1] - uv[a + 1]) * k2
         const endY = Math.min(Math.ceil(bottom), h)
         for (let row = Math.max(0, Math.ceil(top)); row < endY; row++) {
           const base = ax + (row - top) * slope
@@ -135,11 +181,30 @@ export function raster(canvas: HTMLCanvasElement) {
           let d = p[a + 2] + (p[c + 2] - p[a + 2]) * f + (x0 - base) * dd
           let u = p[a + 3] + (p[c + 3] - p[a + 3]) * f + (x0 - base) * du
           let t = p[a + 4] + (p[c + 4] - p[a + 4]) * f + (x0 - base) * dv
+          let mx = uv[a] + (uv[c] - uv[a]) * f + (x0 - base) * ds
+          let my = uv[a + 1] + (uv[c + 1] - uv[a + 1]) * f + (x0 - base) * dt
           const stop = row * w + x1
-          for (let index = row * w + x0; index < stop; index++, d += dd, u += du, t += dv) {
+          for (
+            let index = row * w + x0;
+            index < stop;
+            index++, d += dd, u += du, t += dv, mx += ds, my += dt
+          ) {
             if (d <= depth[index]) continue
-            depth[index] = d
             const s = 1 / d
+            const sample = tex ? ((Math.floor(my * s) & mask) * side + (Math.floor(mx * s) & mask)) * 4 : 0
+            if (tex && cutout && tex.data[sample + 3] < 115) continue
+            depth[index] = d
+            // Charts have a one-pixel guard. While dragging, take one light
+            // sample rather than four. Keep filtered material levels active.
+            if (fast) {
+              const j = (((t * s) | 0) * tw + ((u * s) | 0)) * 4
+              const out = index * 4
+              rgb[out] = data[j] * (tex ? tex.data[sample] / 128 : 1)
+              rgb[out + 1] = data[j + 1] * (tex ? tex.data[sample + 1] / 128 : 1)
+              rgb[out + 2] = data[j + 2] * (tex ? tex.data[sample + 2] / 128 : 1)
+              rgb[out + 3] = 255
+              continue
+            }
             const tx = clamp(u * s - 0.5, 0, tw - 1.001),
               ty = clamp(t * s - 0.5, 0, th - 1.001)
             const ix = tx | 0,
@@ -155,7 +220,8 @@ export function raster(canvas: HTMLCanvasElement) {
             for (let ch = 0; ch < 3; ch++) {
               const j = source + ch
               rgb[dest + ch] =
-                data[j] * l0 + data[j + 4] * l1 + data[j + tw * 4] * l2 + data[j + tw * 4 + 4] * l3
+                (data[j] * l0 + data[j + 4] * l1 + data[j + tw * 4] * l2 + data[j + tw * 4 + 4] * l3) *
+                (tex ? tex.data[sample + ch] / 128 : 1)
             }
             rgb[dest + 3] = terrain ? 2040 * Math.min(tx / tw, ty / th, 1 - tx / tw, 1 - ty / th) : 255
           }

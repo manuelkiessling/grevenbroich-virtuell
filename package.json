@@ -9,7 +9,7 @@
   },
   "scripts": {
     "start": "node server/start.ts",
-    "bake": "node tools/bake.ts",
+    "bake": "node tools/bake.ts && node tools/design/bake.ts",
     "dev": "npm run bake && vite",
     "test": "node --test tests/*.test.ts",
     "check": "tsc --noEmit && npm test",

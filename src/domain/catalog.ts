@@ -25,6 +25,15 @@ export type Moment = {
       additions?: { court: string; west: string; annex: string; tower: string }
     }
 )
+export interface BuildingModel {
+  id: string
+  title: string
+  year: number
+  years: number[]
+  references: string[]
+  provenance: string
+  note: string
+}
 export interface PlaceDetails {
   id: string
   title: string
@@ -34,6 +43,7 @@ export interface PlaceDetails {
   map: { bounds: readonly [number, number, number, number]; width: number; height: number }
   sources: Source[]
   moments: Moment[]
+  models: BuildingModel[]
   comparisons: { ground: string[]; air: string[] }
 }
 export function imageFor(place: PlaceDetails, id: string) {

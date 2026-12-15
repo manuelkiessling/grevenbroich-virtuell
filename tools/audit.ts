@@ -2,6 +2,9 @@ import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { strict as assert } from 'node:assert'
 import { application } from '../server/http.ts'
+import { batches } from '../src/architecture/format.ts'
+import { decode } from '../src/real/architecture.ts'
+import { castle } from '../server/data/schloss.ts'
 import { STRIDE } from '../src/render/format.ts'
 import { study, schloss } from '../src/world/plate.ts'
 
@@ -53,6 +56,24 @@ for (const { id, d, limit, kib } of budgets) {
   assert.ok(Number.isInteger(triangles) && triangles <= limit)
   assert.ok(texture.readUInt32BE(16) <= 2048 && texture.readUInt32BE(20) <= 2048)
   assert.ok(bytes <= kib * 1024, 'Transferbudget der Stufe ' + (d + 1) + ' überschritten')
+}
+
+for (const { id } of castle.models) {
+  const base = 'generated/' + id
+  const mesh = raw(base + '.bin')
+  const groups = decode(Uint8Array.from(mesh).buffer)
+  const atlas = raw(base + '.png')
+  assert.ok(atlas.readUInt32BE(16) <= 2048 && atlas.readUInt32BE(20) <= 2048)
+  let bytes = mesh.length + atlas.length
+  for (const { material } of groups) {
+    if (material === batches[0]) continue
+    const tile = raw('generated/' + material + '.png')
+    const size = tile.readUInt32BE(16)
+    assert.ok(size === tile.readUInt32BE(20) && size <= 512 && (size & (size - 1)) === 0)
+    bytes += tile.length
+  }
+  console.log('Detailmodell', id, Math.ceil(bytes / 1024), 'KiB auf Abruf')
+  assert.ok(bytes < 5500 * 1024, 'Transferbudget der Detailansicht überschritten')
 }
 
 const photographs = readdirSync('dist/schloss')

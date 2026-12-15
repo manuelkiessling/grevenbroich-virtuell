@@ -125,8 +125,9 @@ eigene Modellschlüssel und ein gemeinsames Speicherbudget für geladene Daten.
 Die bisherige Studie kann als Referenz für Material, Beleuchtung und Leistung
 erhalten bleiben.
 
-Für den ersten verorteten Ausschnitt sind ein belegter Anker, eine dokumentierte
-Vereinfachung und ein Beispiel mit zwei zeitlichen Zuständen sinnvoll. Fachliche
+Das [Alte Schloss](schloss.md) ist der erste geografisch verortete Ausschnitt.
+Sein eigener perspektivischer Renderer unterstützt zwei räumliche Detailmodelle,
+historische Fotoprojektionen und das amtliche 3D-Mesh von 2025. Fachliche
 Ebenen wie Unfallstellen sollen eigene Daten mit Quellenbezug und Gültigkeit
 mitbringen. Das Modell bestimmt nur, wo sie erscheinen. Historische Bilder und
 Minispiele können später beim Öffnen eines Orts geladen werden.

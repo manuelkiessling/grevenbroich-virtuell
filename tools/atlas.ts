@@ -13,7 +13,7 @@ type Cut = Face & {
   origin: Point
   scale: number
 }
-function cut(face: Face, density: number): Cut {
+function cut<T extends Face>(face: T, density: number): Cut & T {
   const [a, b, c] = face.points
   const normal = unit(cross(minus(b, a), minus(c, a)))
   const u = unit(minus(b, a)),
@@ -32,8 +32,10 @@ function cut(face: Face, density: number): Cut {
   return { ...face, normal, origin, u, v, w, h, x: 0, y: 0, scale }
 }
 
-export function pack(faces: Face[], density: number, width: number) {
-  const cuts = faces.map((f) => cut(f, density)).sort((a, b) => b.h - a.h)
+export function pack<T extends Face>(faces: T[], density: number | ((f: T) => number), width: number) {
+  const cuts = faces
+    .map((f) => cut(f, typeof density === 'function' ? density(f) : density))
+    .sort((a, b) => b.h - a.h)
   let x = 0,
     y = 0,
     height = 0

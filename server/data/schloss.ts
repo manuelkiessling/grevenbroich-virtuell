@@ -159,6 +159,10 @@ function moment(year: number): Moment {
       ' ergänzt',
   }
 }
+const moments = [1909, 2006, 2008, ...flights.map((d) => Number(d.slice(0, 4)))]
+  .sort((a, b) => a - b)
+  .map(moment)
+
 export const castle: PlaceDetails = {
   id: schloss.id,
   title: schloss.title,
@@ -167,6 +171,26 @@ export const castle: PlaceDetails = {
   crs: 'EPSG:25832',
   map: schlossMap,
   sources,
-  moments: [1909, 2006, 2008, ...flights.map((d) => Number(d.slice(0, 4)))].sort((a, b) => a - b).map(moment),
+  moments,
+  models: [
+    {
+      id: 'palas',
+      title: 'Palas',
+      year: 1909,
+      years: [1909, 1954],
+      references: ['lod2', 'archive', 'dop-1954'],
+      provenance: 'Nach dem Giebelfoto von 1909 · Rückseite geschätzt',
+      note: 'Der Palas ist nach dem Foto von Erwin Quedenfeldt modelliert. Der Grundriss stammt aus dem heutigen Gebäudemodell. Fenster auf der abgewandten Seite, Farbgebung und Freiflächen sind Annahmen. Frühere Anbauten fehlen. Für 1909 und 1954 zeigen wir dasselbe Modell.',
+    },
+    {
+      id: 'castle',
+      title: 'Ensemble',
+      year: 2025,
+      years: moments.filter((m) => m.year > 1954).map((m) => m.year),
+      references: ['lod2', 'south', 'court', 'tower', 'annex', 'west', 'dop-2025'],
+      provenance: 'Heutiger Baukörper · Fassaden nach Fotos von 2008–2013',
+      note: 'Die Grundrisse folgen dem vereinfachten Gebäudemodell von Geobasis NRW. Fenster, Läden, Friese, Dächer und Anbauten sind anhand der Fotos modelliert. Maße und verdeckte Bauteile sind angenähert, der Platz ist frei gestaltet. Die jüngeren Vergleichsjahre teilen sich dieses Modell. Veränderungen zwischen diesen Jahren sind nur in der Fotoansicht erkennbar.',
+    },
+  ],
   comparisons: { ground: ['archive', 'south'], air: ['dop-1954', 'dop-1984', 'dop-1998', 'dop-2025'] },
 }

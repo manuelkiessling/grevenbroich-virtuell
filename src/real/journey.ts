@@ -2,14 +2,16 @@ import './journey.css'
 import { clamp, type Point } from '../math.ts'
 import { raster, type Layer, type Orbit } from './render.ts'
 import { gpu } from './gpu.ts'
+import { focus } from './focus.ts'
+import { model } from './architecture.ts'
 import { survey } from './assets.ts'
 import type { PlaceDetails } from '../domain/catalog.ts'
 import { reconstruct } from './history.ts'
 
 const poses: Record<string, () => Orbit> = {
-  home: () => ({ yaw: -0.47, tilt: 0.54, zoom: 0.97, center: [-5, 4.2, 1] }),
-  south: () => ({ yaw: -0.61, tilt: 0.25, zoom: 1.52, center: [-12, 7, 10] }),
-  court: () => ({ yaw: -2.89, tilt: 0.47, zoom: 1.34, center: [-4, 5, -1] }),
+  home: () => ({ yaw: -0.43, tilt: 0.34, zoom: 1.03, center: [-5, 6.1, 2] }),
+  south: () => ({ yaw: -0.71, tilt: 0.095, zoom: 1.55, center: [-16, 8.6, 15] }),
+  court: () => ({ yaw: -2.77, tilt: 0.24, zoom: 1.35, center: [-3, 7, -1] }),
   above: () => ({ yaw: 0, tilt: Math.PI / 2, zoom: 0.88, center: [-3, 0, 1] }),
 }
 
@@ -52,9 +54,12 @@ export function travel(place: PlaceDetails) {
     const w = canvas.clientWidth,
       h = canvas.clientHeight
     if (!w || !h) return
-    const movingPixels = accelerated ? 800000 : 205000
-    const scale = Math.min(1.55, Math.sqrt((coarse ? movingPixels : 2200000) / (w * h)))
-    draw(layers, orbit, Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)))
+    const movingPixels = accelerated ? 800000 : detailed ? 165000 : 205000
+    const scale = Math.min(
+      detailed && !coarse ? 2 : 1.55,
+      Math.sqrt((coarse ? movingPixels : 2200000) / (w * h)),
+    )
+    draw(layers, orbit, Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)), coarse)
     canvas.dataset.state = coarse ? 'moving' : 'still'
   }
   function changed() {
@@ -71,25 +76,29 @@ export function travel(place: PlaceDetails) {
   })
   function rotate(x: number, y: number) {
     orbit.yaw += x
-    orbit.tilt = clamp(orbit.tilt + y, 0.15, Math.PI / 2)
+    orbit.tilt = clamp(orbit.tilt + y, 0.035, Math.PI / 2)
   }
   function pan(dx: number, dy: number) {
     const scale = orbit.zoom * Math.min(canvas.clientWidth / 75, canvas.clientHeight / 54)
     const x = dx / scale,
-      z = dy / (scale * Math.max(0.35, Math.sin(orbit.tilt)))
+      z = (dy * Math.sin(orbit.tilt)) / scale
+    // Drag in the image plane, also along the façade at street level.
+    orbit.center[1] = clamp(orbit.center[1] + (dy * Math.cos(orbit.tilt)) / scale, 0, 20)
     const c = Math.cos(orbit.yaw),
       s = Math.sin(orbit.yaw)
     orbit.center[0] = clamp(orbit.center[0] - x * c - z * s, -28, 22)
     orbit.center[2] = clamp(orbit.center[2] + x * s - z * c, -19, 23)
   }
   function zoom(ratio: number) {
-    orbit.zoom = clamp(orbit.zoom * ratio, 0.73, 3.8)
+    orbit.zoom = clamp(orbit.zoom * ratio, 0.73, 5.2)
     changed()
   }
   function pose(name: string) {
+    fly(poses[name]())
+  }
+  function fly(to: Orbit) {
     cancelAnimationFrame(flight)
     const from = orbit,
-      to = poses[name](),
       start = performance.now(),
       angle = to.yaw - from.yaw
     const turn = Math.atan2(Math.sin(angle), Math.cos(angle))
@@ -135,14 +144,26 @@ export function travel(place: PlaceDetails) {
     canvas.onpointerup =
     canvas.onpointercancel =
       (e: PointerEvent) => pointers.delete(e.pointerId)
+  canvas.ondblclick = (e) => {
+    if (dialog.classList.contains('loading')) return
+    const rect = canvas.getBoundingClientRect()
+    const to = focus(layers, orbit, rect.width, rect.height, e.clientX - rect.left, e.clientY - rect.top)
+    if (to) fly(to)
+  }
   canvas.oncontextmenu = (e) => e.preventDefault()
   canvas.onwheel = (e) => {
     e.preventDefault()
     cancelAnimationFrame(flight)
     zoom(Math.exp(-clamp(e.deltaY * (e.deltaMode === 0 ? 0.0015 : 0.045), -0.5, 0.5)))
   }
-  get('near').onclick = () => zoom(1.25)
-  get('far').onclick = () => zoom(0.8)
+  get('near').onclick = () => {
+    cancelAnimationFrame(flight)
+    zoom(1.25)
+  }
+  get('far').onclick = () => {
+    cancelAnimationFrame(flight)
+    zoom(0.8)
+  }
   get('orbit-reset').onclick = () => pose('home')
   for (const button of dialog.querySelectorAll<HTMLButtonElement>('[data-pose]'))
     button.onclick = () => pose(button.dataset.pose!)
@@ -163,29 +184,65 @@ export function travel(place: PlaceDetails) {
     keys[e.key]()
     changed()
   }
-  const last = years.length - 1
-  slider.max = String(last)
-  for (const [i, y] of years.entries()) {
-    const tick = document.createElement('i')
-    get('ticks').append(tick)
-    if (i % Math.ceil(last / 3) === 0 || i === last) {
-      const label = document.createElement('span')
-      label.style.left = (100 * i) / last + '%'
-      label.textContent = String(y)
-      get('stops').append(label)
+  let detailed = true
+  let selected = years[years.length - 1]
+  let last = 0
+  function timeline(detail: boolean) {
+    detailed = detail
+    const labels = detail ? place.models.map((m) => m.title) : years.map(String)
+    last = labels.length - 1
+    slider.max = String(last)
+    slider.setAttribute('aria-label', detail ? 'Bauzustand' : 'Aufnahmejahr')
+    for (const [id, title] of [
+      ['earlier', detail ? 'Früherer Bauzustand' : 'Frühere Aufnahme'],
+      ['later', detail ? 'Späterer Bauzustand' : 'Spätere Aufnahme'],
+    ]) {
+      const button = get(id)
+      button.title = title
+      button.setAttribute('aria-label', button.title)
     }
+    get('detail-view').setAttribute('aria-pressed', String(detail))
+    get('photo-view').setAttribute('aria-pressed', String(!detail))
+    get('ticks').replaceChildren()
+    get('stops').replaceChildren()
+    for (const [i, y] of labels.entries()) {
+      get('ticks').append(document.createElement('i'))
+      if (i % Math.max(1, Math.ceil(last / 3)) === 0 || i === last) {
+        const label = document.createElement('span')
+        label.style.left = (100 * i) / (last || 1) + '%'
+        label.textContent = y
+        get('stops').append(label)
+      }
+    }
+    // Preserve the actual comparison year on round trips, even when several
+    // photographs share one model. Only moving to another era selects its anchor.
+    visit(detail ? place.models.findIndex((m) => m.years.includes(selected)) : years.indexOf(selected))
   }
+  get('detail-view').onclick = () => timeline(true)
+  get('photo-view').onclick = () => timeline(false)
   async function visit(index: number) {
     const current = ++version
-    const moment = place.moments[index]
+    const building = detailed ? place.models[index] : undefined
+    if (building) {
+      if (!building.years.includes(selected)) selected = building.year
+      dialog.dataset.model = building.id
+    } else {
+      selected = years[index]
+      delete dialog.dataset.model
+    }
+    const moment = place.moments[years.indexOf(selected)]
     const { year } = moment
     slider.value = String(index)
     canvas.dataset.state = 'loading'
-    slider.setAttribute('aria-valuetext', String(year))
-    dialog.style.setProperty('--pos', (index / last) * 100 + '%')
+    slider.setAttribute('aria-valuetext', building?.title ?? String(year))
+    dialog.style.setProperty('--pos', (index / (last || 1)) * 100 + '%')
     get('date').textContent = String(year)
-    get('quality').textContent = moment.kind === 'survey' ? '3D-Aufnahme' : 'Rekonstruktion'
-    get('provenance').textContent = moment.provenance
+    get('quality').textContent = building
+      ? 'Modell · ' + building.title
+      : moment.kind === 'survey'
+        ? '3D-Aufnahme'
+        : 'Rekonstruktion'
+    get('provenance').textContent = building?.provenance ?? moment.provenance
     for (const [id, disabled] of [
       ['earlier', index === 0],
       ['later', index === last],
@@ -195,18 +252,25 @@ export function travel(place: PlaceDetails) {
     status.textContent = 'Schlossplatz ' + year + ' wird geladen …'
     dialog.classList.add('loading')
     try {
-      const data = await (moment.kind === 'survey' ? survey(place, moment) : reconstruct(place, moment))
+      const data = await (building
+        ? model(building.id)
+        : moment.kind === 'survey'
+          ? survey(place, moment)
+          : reconstruct(place, moment))
       if (current !== version) return
       layers = data
-      get('horizon').style.backgroundImage = 'url("' + layers[layers.length - 1].image.src + '")'
-      dialog.dataset.era = year === 1909 ? 'sepia' : year < 1998 ? 'mono' : 'color'
+      get('horizon').style.backgroundImage = building
+        ? ''
+        : 'url("' + layers[layers.length - 1].image.src + '")'
+      dialog.dataset.era = building ? 'color' : year === 1909 ? 'sepia' : year < 1998 ? 'mono' : 'color'
       canvas.dataset.year = String(year)
+      canvas.dataset.view = building?.id ?? 'photo'
       canvas.dataset.state = 'loading'
       dialog.classList.remove('loading')
       status.hidden = true
       changed()
     } catch {
-      if (current === version) status.textContent = 'Aufnahme nicht verfügbar. Bitte ein anderes Jahr wählen.'
+      if (current === version) status.textContent = 'Ansicht nicht verfügbar. Bitte erneut wählen.'
     }
   }
   slider.oninput = () => visit(slider.valueAsNumber)
@@ -223,6 +287,8 @@ export function travel(place: PlaceDetails) {
   return (view: string) => {
     dialog.showModal()
     orbit = poses[view]()
-    visit(last)
+    selected = years[years.length - 1]
+    get('technique').hidden = !place.models.length
+    timeline(!!place.models.length)
   }
 }

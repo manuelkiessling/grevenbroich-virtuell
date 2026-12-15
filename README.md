@@ -4,13 +4,14 @@ Am **Alten Schloss am Grevenbroicher Schlossplatz** beginnt die erste Zeitreise.
 Das Papiermodell basiert auf amtlichen Gebäudegrundrissen, Höhen und Fotografien.
 
 1. Drehe die Papierplatte oder wähle den Schlosshof und den Südwestgiebel unten links.
-2. **In die Realität** öffnet eine räumliche Ansicht mit einer eigenen Perspektivkamera.
-   Der Regler schaltet zwischen 19 belegten Zeitpunkten von 1909 bis 2025 um.
-   Die Kamera bleibt beim Wechsel an ihrem Platz.
-3. **3D-Aufnahme** bzw. **Rekonstruktion** öffnet die Quellen zum gewählten Jahr.
-   Nur für 2025 liegt ein vermessenes, texturiertes 3D-Mesh vor.
-   Die älteren Ansichten kombinieren zwei vereinfachte Bauzustände mit Fotos
-   und Luftbildern unterschiedlicher Jahre.
+2. **In die Realität** öffnet das **Detailmodell**. Per Doppelklick auf ein
+   Fenster kannst du das Schloss um dieses Detail drehen. Der Regler wechselt
+   zwischen dem frühen Palas und dem heutigen Ensemble.
+3. **Foto-3D** zeigt denselben Blick mit den bisherigen Fototexturen. Hier
+   gibt es 19 Zeitpunkte von 1909 bis 2025. Wähle zum Beispiel 2008 und
+   wechsle zwischen den beiden Darstellungen. Jahr, Blickwinkel und Zoom
+   bleiben erhalten. Nur für 2025 liegt ein aus Luftbildern abgeleitetes
+   3D-Mesh vor. Das Infosymbol neben dem Jahr erklärt die Quellen und Annahmen.
 4. **Bildvergleich** zeigt den Giebel 1909 und 2008 und vier Luftbilder zwischen
    1954 und 2025. Unter **Luftbilder → Papiermodell** lässt sich die nach Norden
    ausgerichtete Platte auf das Luftbild legen.
@@ -55,7 +56,7 @@ Hosting. [Backend und Datenpflege](docs/backend.md) beschreibt den Vertrag,
 ## Entwicklung
 
 - `npm run check` prüft Typen, Geometrie, Projektion, Weltaufteilung und Datenmodell.
-- `npm run bake` berechnet nach Änderungen am Modell die Lichtatlanten für die drei Stufen der Testwelt und die separate Schlossplatte. Danach die Vorschau neu laden.
+- `npm run bake` berechnet nach Änderungen am Modell die Lichtatlanten für die drei Stufen der Testwelt und die separate Schlossplatte sowie beide Detailmodelle mit ihren Materialien. Danach die Vorschau neu laden.
 - `npm run build` erzeugt eine statische Seite in `dist/` und prüft die Budgets.
 - `npm run preview` startet die gebaute Fassung.
 - `npm run profile` vergleicht sechs Kamerafahrten bei fester Auflösung und prüft die Schatten.

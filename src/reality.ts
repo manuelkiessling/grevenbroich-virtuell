@@ -154,7 +154,13 @@ export function reality(
   })
   document
     .querySelector('#evidence')!
-    .addEventListener('click', () => credits(Number(document.querySelector('#date')!.textContent)))
+    .addEventListener('click', () =>
+      credits(
+        Number(document.querySelector('#date')!.textContent),
+        undefined,
+        document.querySelector<HTMLElement>('#journey')!.dataset.model,
+      ),
+    )
   document.querySelector('#compare-photos')!.addEventListener('click', () => {
     dialog.showModal()
     mode(false)

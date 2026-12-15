@@ -23,7 +23,11 @@ async function checkSchloss(page: Page, requests: Set<string>) {
   await waitForModel(page)
   const clip = { x: 150, y: 110, width: 700, height: 490 }
   await afterPaint(page)
+  // Chrome can re-dither the radial CSS gradient by one channel step
+  // when a dialog closes. Use the same solid backdrop for both strict checks.
+  const backdrop = 'main { background: #f6f1e7 !important }'
   const before = await page.screenshot({
+    style: backdrop,
     clip,
     path: process.env.IMAGES ? process.env.IMAGES + '/before.png' : undefined,
   })
@@ -33,8 +37,45 @@ async function checkSchloss(page: Page, requests: Set<string>) {
   assert.equal(await live.getAttribute('data-renderer'), await model.getAttribute('data-renderer'))
   const onlyPhotos = () => [...requests].filter((p) => /giebel-/.test(p))
   assert.equal(onlyPhotos().length, 0)
-  assert.equal(await page.locator('#quality').textContent(), '3D-Aufnahme')
   const time = page.locator('#time')
+  assert.equal(await live.getAttribute('data-view'), 'castle')
+  assert.equal(await time.getAttribute('max'), '1')
+  assert.equal(requests.size, 0, 'Das Detailmodell lädt Fotoquellen')
+  const still = async (view: string, year: number) =>
+    page.waitForSelector('#live[data-view="' + view + '"][data-year="' + year + '"][data-state="still"]')
+  const snapshot = async (name: string) =>
+    page.screenshot({
+      clip: { ...clip, height: 400 },
+      path: process.env.IMAGES ? process.env.IMAGES + '/' + name + '.png' : undefined,
+    })
+  const detailed = await snapshot('ensemble')
+  await time.press('Home')
+  await still('palas', 1909)
+  const historic = await snapshot('palas')
+  assert.ok(!historic.equals(detailed), 'Bauzustände erscheinen identisch')
+  await page.locator('#evidence').click()
+  assert.match((await page.locator('#records').textContent())!, /Quedenfeldt/)
+  await page.keyboard.press('Escape')
+  await time.press('End')
+  await still('castle', 2025)
+  assert.equal(requests.size, 0, 'Das historische Modell lädt Fotos')
+  await page.locator('#photo-view').click()
+  await still('photo', 2025)
+  assert.equal(await page.locator('#quality').textContent(), '3D-Aufnahme')
+  const surveyImage = await snapshot('survey')
+  assert.ok(!surveyImage.equals(detailed))
+  await page.locator('#detail-view').click()
+  await still('castle', 2025)
+  assert.ok((await snapshot('same-view')).equals(detailed), 'Blickwinkel beim Vergleich verändert')
+  await page.locator('#photo-view').click()
+  await still('photo', 2025)
+  await live.dblclick({ position: { x: 512, y: 360 } })
+  await afterPaint(page)
+  await still('photo', 2025)
+  assert.ok(!(await snapshot('focus')).equals(surveyImage), 'Doppelklick ohne Wirkung')
+  await page.locator('[data-pose=south]').click()
+  await afterPaint(page)
+  await still('photo', 2025)
   const years = await page.evaluate(
     async () => (await (await fetch('./api/v1/places.json')).json())[0].years as number[],
   )
@@ -47,7 +88,14 @@ async function checkSchloss(page: Page, requests: Set<string>) {
       await page.waitForSelector('#live[data-year="' + year + '"][data-state="still"]')
       assert.equal(await page.locator('#date').textContent(), String(year))
     }
-    console.log('Zeitreise', years.length, 'Zeitstände geladen')
+    await time.press('ArrowLeft')
+    const year = years[years.length - 2]
+    await still('photo', year)
+    await page.locator('#detail-view').click()
+    await still('castle', year)
+    await page.locator('#photo-view').click()
+    await still('photo', year)
+    console.log('Zeitreise', years.length, 'Zeitstände und beide Detailmodelle geladen')
   }
   await time.press('Home')
   await page.waitForSelector('#live[data-year="1909"][data-state="still"]')
@@ -99,6 +147,7 @@ async function checkSchloss(page: Page, requests: Set<string>) {
   assert.ok(
     (
       await page.screenshot({
+        style: backdrop,
         clip,
         path: process.env.IMAGES ? process.env.IMAGES + '/after.png' : undefined,
       })

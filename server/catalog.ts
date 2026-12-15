@@ -58,6 +58,26 @@ function validate(place: PlaceDetails, exists: CheckFile) {
         ensure(sources.get(id)?.kind === 'photo', 'Fassadenfoto fehlt')
     }
   }
+  const assigned = new Set<number>()
+  const models = new Set<string>()
+  for (const model of place.models) {
+    ensure(/^[a-z0-9-]+$/.test(model.id) && !models.has(model.id), 'Ungültiges Detailmodell')
+    models.add(model.id)
+    ensure(model.title.trim() && model.provenance.trim() && model.note.trim(), 'Modellbeschreibung fehlt')
+    ensure(model.years.includes(model.year), 'Referenzjahr fehlt')
+    for (const year of model.years) {
+      ensure(place.moments.some((m) => m.year === year) && !assigned.has(year), 'Ungültiges Vergleichsjahr')
+      assigned.add(year)
+    }
+    const refs = model.references.map((id) => sources.get(id))
+    ensure(
+      refs.every(Boolean) &&
+        refs.some((s) => s?.kind === 'elevation') &&
+        refs.some((s) => s?.kind === 'photo'),
+      'Modellquellen fehlen',
+    )
+  }
+  ensure(!models.size || assigned.size === place.moments.length, 'Vergleichsjahre unvollständig')
   for (const group of ['ground', 'air'] as const) {
     const sequence = place.comparisons[group]
     ensure(sequence.length >= 2, 'Vergleich unvollständig')
@@ -84,6 +104,8 @@ export function catalog(places: PlaceDetails[], exists: CheckFile) {
     const resolve = (ids: string[]) => sources.filter((source) => ids.includes(source.id))
     put(base, place)
     put(base + '/comparisons', { comparisons, sources: resolve([...comparisons.air, ...comparisons.ground]) })
+    for (const model of place.models)
+      put(base + '/models/' + model.id, { model, sources: resolve(model.references) })
     for (const moment of moments) {
       put(base + '/years/' + moment.year, { moment, sources: resolve(references(moment)) })
     }

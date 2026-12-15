@@ -25,6 +25,51 @@ der dortigen Zahlen liegt elf Meter östlich und sechzehn Meter nördlich des
 Plattenmittelpunkts. Das Papiermodell begradigt die abgeschrägte Ecke am
 Südwestgiebel. Wege, Bäume, Fenster und Farben sind gestalterische Annäherungen.
 
+## Das Detailmodell
+
+Im **Detailmodell** liefern die Gebäudeumringe den Maßstab. Die Fotos dienen
+als Vorlagen für Proportionen, Öffnungen und Materialien. Die Darstellung
+verwendet keine projizierten Fotos. **Foto-3D** erlaubt den Vergleich mit den
+bisherigen Rekonstruktionen und der 3D-Aufnahme von 2025 aus derselben Kamera.
+Mit dem Südwestgiebel im Jahr 2008 lässt sich das besonders gut ausprobieren.
+
+| Modell | Zuordnung im Vergleich | Was belegt und was ergänzt ist |
+| --- | --- | --- |
+| Palas | 1909 und 1954 | Das Foto von 1909 zeigt den Giebel und einen Teil der Seitenwand. Farbgebung und Rückseite sind geschätzt. Frühere Anbauten fehlen. |
+| Ensemble | Verfügbare Jahre ab 1968 | Der heutige Grundriss und Fotos von 2008 bis 2013 bestimmen die Baukörper und Fassaden. Gleiche Geometrie für alle zugeordneten Jahre. |
+
+Die Jahreszahl bezeichnet hier das Vergleichsjahr. Die Fensterteilungen,
+Laibungstiefen und Anordnung der Bauteile sind von Hand angenähert. Der
+Schlossplatz mit Bäumen, Leuchten und Sitzgelegenheiten ist eine frei
+gestaltete Umgebung. Die Schirme im Hof sind dem Foto der Nordfassade
+nachempfunden. Die Darstellung umfasst die Außenansicht. Sie erlaubt keine
+Rückschlüsse auf Innenräume oder ein genaues Aufmaß der historischen Anlage.
+
+### Umsetzung und Prüfung
+
+- `src/architecture/` baut das Schloss in Metern. Die Wände werden an
+  Fenster- und Türöffnungen ausgespart. Laibungen, Stürze, Rahmen,
+  Fensterläden, Bogenfries, Dachrinnen und Treppen stehen räumlich vor oder
+  hinter der Fassadenebene. Die Baumkronen bestehen aus räumlich verteilten
+  Flächen mit ausgeschnittenen Blattgruppen.
+- `tools/design/` erzeugt wiederholbare Materialkacheln und berechnet statisches
+  Tageslicht aus 20 Sonnen- und 48 Himmelsrichtungen. Ein Farbatlas je
+  Bauzustand speichert Helligkeit und Grundfarbe. Das Licht durch die Lücken
+  im Laub wird beim Berechnen der Schatten berücksichtigt.
+- `src/real/architecture.ts` lädt erst beim Öffnen die kompakte Geometrie,
+  den Farbatlas und die benötigten Kacheln. Die Koordinaten für Licht und
+  Material sind getrennt. WebGL 2 und der CPU-Renderer nutzen dieselbe
+  Perspektive. Auf Glas bewegt sich ein vereinfachtes Reflexionsmuster mit
+  dem Blickwinkel. Echte Umgebungsspiegelungen und dynamische Beleuchtung
+  sind in dieser Studie noch offen.
+- `npm run build` begrenzt den Transfer je Modell einschließlich Materialien
+  auf 5.500 KiB. Der frühe Stand hat 18.348 Dreiecke und benötigt 3.430 KiB,
+  der heutige 32.865 Dreiecke und 5.321 KiB. Die Messung zählt Dateien vor
+  HTTP-Kompression und ohne Wiederverwendung gemeinsamer Kacheln.
+- `npm run bench` prüft unter anderem die Rückkehr zum gleichen Bildausschnitt,
+  die Auswahl der Bauzustände und das Ausbleiben von Fotoanfragen beim
+  ersten Öffnen der Detailmodelle.
+
 ## Drei unterschiedliche Arten von Belegen
 
 1. **3D-Mesh vom 6. April 2025.** Der [Dienst von Geobasis NRW](https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und-dienste/luftbild-und-satellitenbildinformationen/aktuelle-luftbild-und-5)
@@ -80,7 +125,7 @@ Quellen. Die vorbereiteten Bilder sind unter `public/schloss/` abgelegt.
   Ausschnitt Sir Gawain, [CC BY-SA 3.0 DE](https://creativecommons.org/licenses/by-sa/3.0/de/deed.de).
 
 Die Bodenfotos wurden als WebP gespeichert, zum Teil verkleinert und für
-die 3D-Darstellung ausschnittweise auf Wandflächen projiziert. Der Renderer
+die Ansicht „Foto-3D“ ausschnittweise auf Wandflächen projiziert. Der Renderer
 passt Helligkeit und Farbwirkung an. Die bearbeiteten Fotoanteile stehen
 weiter unter der jeweils genannten Lizenz. Der Bildvergleich greift auf
 die separat gespeicherten Aufnahmen ohne die Lichtberechnung des Modells zu.
