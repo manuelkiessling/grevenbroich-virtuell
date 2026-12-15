@@ -1,0 +1,32 @@
+{
+  "name": "grevenbroich-virtuell",
+  "description": "Eine begehbare Modellstadt aus Papier für den Browser",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "bake": "node tools/bake.ts",
+    "dev": "npm run bake && vite",
+    "test": "node --test tests/*.test.ts",
+    "check": "tsc --noEmit && npm test",
+    "build": "npm run check && npm run bake && vite build && node tools/audit.ts",
+    "preview": "vite preview",
+    "bench": "node tools/bench.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "5.3.1",
+    "@fontsource-variable/fraunces": "5.3.2"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "@types/pngjs": "6.0.5",
+    "playwright-core": "1.66.0",
+    "pngjs": "7.0.0",
+    "prettier": "3.10.3",
+    "typescript": "7.0.2",
+    "vite": "8.4.4"
+  }
+}
